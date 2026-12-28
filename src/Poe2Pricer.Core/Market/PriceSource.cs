@@ -30,16 +30,20 @@ public sealed class NinjaPrices : IPrices, IDisposable
     private Task<PriceBook>? loading;
     private CancellationTokenSource? cancel;
     private TaskCompletionSource<PriceBook>? waiting; // callers while there are no prices
+    // The league "current" stands for is being asked (one request) while there are prices already.
+    private TaskCompletionSource? asking;
+    private static readonly TimeSpan AskingWait = TimeSpan.FromSeconds(3);
     private DateTimeOffset loadedAt;
     private volatile PriceBook? current;
 
-    private readonly TimeSpan retryPause;
+    private readonly TimeSpan retryPause, maxAge;
 
-    public NinjaPrices(Settings settings, NinjaClient? client = null, TimeSpan? retryPause = null)
+    public NinjaPrices(Settings settings, NinjaClient? client = null, TimeSpan? retryPause = null, TimeSpan? maxAge = null)
     {
         game = GameId.Poe2;
         league = settings.LeagueOf(game);
         clients = new() { [GameId.Poe2] = client ?? new NinjaClient(), [GameId.Poe1] = new NinjaClient(game: GameId.Poe1) };
+        this.maxAge = maxAge ?? NinjaClient.MaxAge;
         this.retryPause = retryPause ?? Tuning.Control.PricesRetryPause;
     }
 
@@ -72,9 +76,11 @@ public sealed class NinjaPrices : IPrices, IDisposable
         {
             if (current is { } book)
             {
-                if (DateTimeOffset.UtcNow - loadedAt > NinjaClient.MaxAge && loading is not { IsCompleted: false })
+                if (DateTimeOffset.UtcNow - loadedAt > maxAge && loading is not { IsCompleted: false })
                     Start(fresh: false, background: true);
-                return Task.FromResult(book);
+                // A new league may have begun since: its name is waited for, the prices of the old
+                // one would look right and be wrong. Without an answer the known prices stand.
+                return asking is { Task.IsCompleted: false } name ? NamedAsync(name.Task) : Task.FromResult(book);
             }
             // A load that failed is not tried again at once: without a network every look of
             // the automatic scan would start one, a request and an error line each second.
@@ -86,6 +92,20 @@ public sealed class NinjaPrices : IPrices, IDisposable
             waiting ??= new TaskCompletionSource<PriceBook>(TaskCreationOptions.RunContinuationsAsynchronously);
             return waiting.Task;
         }
+    }
+
+    private async Task<PriceBook> NamedAsync(Task name)
+    {
+        await Task.WhenAny(name, Task.Delay(AskingWait));
+        Task<PriceBook> next;
+        lock (gate)
+        {
+            if (current is { } book)
+                return book;
+            waiting ??= new TaskCompletionSource<PriceBook>(TaskCreationOptions.RunContinuationsAsynchronously);
+            next = waiting.Task;
+        }
+        return await next;
     }
 
     // The load itself (for the status line): cancelled when replaced.
@@ -105,10 +125,24 @@ public sealed class NinjaPrices : IPrices, IDisposable
         var wanted = league;
         var ninja = clients[game];
         loadedAt = DateTimeOffset.UtcNow;
+        asking?.TrySetResult();
+        var asked = asking = wanted is null && current is not null ? new(TaskCreationOptions.RunContinuationsAsynchronously) : null;
         var task = Task.Run(
             async () =>
             {
-                var book = await ninja.PricesAsync(wanted ?? NinjaClient.DefaultLeague(await ninja.LeaguesAsync(token)), token, fresh);
+                var name = wanted;
+                try
+                {
+                    name ??= NinjaClient.DefaultLeague(await ninja.LeaguesAsync(token));
+                    lock (gate)
+                        if (!token.IsCancellationRequested && current is { } old && old.League != name)
+                            current = null; // another league: better no prices than the old one's
+                }
+                finally
+                {
+                    asked?.TrySetResult();
+                }
+                var book = await ninja.PricesAsync(name, token, fresh);
                 lock (gate)
                 {
                     token.ThrowIfCancellationRequested();

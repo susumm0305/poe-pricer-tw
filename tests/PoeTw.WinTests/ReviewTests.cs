@@ -1,0 +1,166 @@
+using System.Net;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OpenCvSharp;
+using Window = System.Windows.Window;
+using Poe2Pricer.App;
+using Poe2Pricer.Core;
+using Poe2Pricer.Core.Market;
+
+namespace PoeTw.WinTests;
+
+// 獨立審查找到的問題，各留一個能重現的測試。
+public sealed class ReviewTests
+{
+    // 有自己的視窗執行緒。
+    private sealed class Desk : IDisposable
+    {
+        public Dispatcher Dispatcher { get; }
+
+        public Desk()
+        {
+            var ready = new TaskCompletionSource<Dispatcher>();
+            var thread = new Thread(() =>
+            {
+                ready.SetResult(Dispatcher.CurrentDispatcher);
+                Dispatcher.Run();
+            }) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            Dispatcher = ready.Task.GetAwaiter().GetResult();
+        }
+
+        public void Dispose() => Dispatcher.InvokeShutdown();
+    }
+
+    private static void Report(string text)
+    {
+        if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } file)
+            File.AppendAllText(file, "- " + text + "\n");
+    }
+
+    // 第二次按鍵要得到當下的畫面，不是上一次按鍵時留在緩衝裡的。
+    [Fact]
+    public void TheSecondPressSeesTheWindowAsItIsNow()
+    {
+        using var desk = new Desk();
+        Window window = null!;
+        nint handle = 0;
+        desk.Dispatcher.Invoke(() =>
+        {
+            window = new Window { Width = 640, Height = 360, Left = 0, Top = 0, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Topmost = true, Background = Brushes.Red };
+            window.Show();
+            handle = new WindowInteropHelper(window).Handle;
+        });
+        try
+        {
+            Thread.Sleep(800);
+            string? Seen()
+            {
+                using var frame = GameCapture.Capture(handle, null, GameConfig.StandardPopup, GameLanguage.English, GameConfig.StandardTextSize, gameWindow: true, out _);
+                if (frame is null)
+                    return null;
+                var c = frame.Image.At<Vec3b>(frame.Image.Height / 2, frame.Image.Width / 2);
+                return c.Item0 > 200 ? "blue" : c.Item1 > 100 ? "green" : c.Item2 > 200 ? "red" : c.ToString();
+            }
+            void Paint(Brush brush)
+            {
+                desk.Dispatcher.Invoke(() => window.Background = brush);
+                Thread.Sleep(500);
+            }
+            var first = Seen();
+            if (first is null)
+            {
+                Report("視窗擷取在這台機器上不能用，沒有驗證：" + WindowCapture.Unavailable);
+                Assert.Skip("window capture not available: " + WindowCapture.Unavailable);
+            }
+            Assert.Equal("red", first);
+            Paint(Brushes.Green);
+            Paint(Brushes.Blue);
+            var kept = Seen(); // 工作階段一直開著
+            GameCapture.EndWindowCapture();
+            Paint(Brushes.Red);
+            Paint(Brushes.Green);
+            Paint(Brushes.Blue);
+            var ended = Seen(); // 每次按鍵重新開啟
+            GameCapture.EndWindowCapture();
+            Report($"視窗擷取：現在是 blue；工作階段一直開著時讀到 {kept}，每次重新開啟時讀到 {ended}");
+            Assert.Equal("blue", ended);
+        }
+        finally
+        {
+            GameCapture.EndWindowCapture();
+            desk.Dispatcher.Invoke(window.Close);
+        }
+    }
+
+    [Fact]
+    public void TheWheelCountsAsAnAct()
+    {
+        using var desk = new Desk();
+        using var input = desk.Dispatcher.Invoke(() => new PlayerInput(desk.Dispatcher));
+        input.Acted();
+        bool Within(int ms)
+        {
+            bool acted = false;
+            for (int i = 0; i < ms / 50; i++)
+            {
+                Thread.Sleep(50);
+                acted |= input.Acted();
+            }
+            return acted;
+        }
+        Assert.False(Within(500));
+        mouse_event(0x0800, 0, 0, -120, 0);
+        bool seen = Within(1000);
+        Report($"滑鼠滾輪：{(seen ? "偵測到" : "沒有偵測到")}");
+        Assert.True(seen);
+        Assert.False(Within(500));
+    }
+
+    private sealed class Ninja : HttpMessageHandler
+    {
+        public string[] Leagues = ["Old", "Standard"];
+        public bool NewHasPrices;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            string url = request.RequestUri!.ToString(), body;
+            if (url.EndsWith("/leagues"))
+                body = "[" + string.Join(",", Leagues.Select(l => $"{{\"name\":\"{l}\"}}")) + "]";
+            else if (url.Contains("=New") && !NewHasPrices)
+                body = """{"core":{"primary":"exalted","rates":{}},"items":[],"lines":[]}""";
+            else
+                body = """{"core":{"primary":"exalted","rates":{"divine":0.005}},"items":[{"id":"annul","name":"Orb of Annulment"}],"lines":[{"id":"annul","primaryValue":50}]}""";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
+    // 「目前聯盟」換成新聯盟之後，第一次按鍵就不能再得到舊聯盟的價格；新聯盟沒有價格就沒有。
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ANewLeagueNeverShowsTheOldOnesPrices(bool hasPrices)
+    {
+        var cache = Directory.CreateTempSubdirectory("poe-tw-").FullName;
+        var ninja = new Ninja();
+        using var prices = new NinjaPrices(new Settings(), new NinjaClient(cache, ninja, TimeSpan.Zero), maxAge: TimeSpan.Zero);
+        Assert.Equal("Old", (await prices.GetAsync()).League);
+        (ninja.Leagues, ninja.NewHasPrices) = (["New", "Old", "Standard"], hasPrices);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        File.Delete(Path.Combine(cache, "leagues.json"));
+        if (hasPrices)
+            Assert.Equal("New", (await prices.GetAsync()).League);
+        else
+        {
+            await Assert.ThrowsAnyAsync<Exception>(prices.GetAsync);
+            Assert.Null(prices.Ready);
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int x, int y, int data, nint extra);
+}

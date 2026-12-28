@@ -32,6 +32,9 @@ public sealed class GamepadWatch : IDisposable
     public Action? Confirm { get; set; }
     // Told what is read (a pad came or went, with its make, buttons and cancel button).
     public Action<string>? Log { get; set; }
+    private int used;
+    // Any button or stick moved since the last question (PlayerActed).
+    public bool Used() => Interlocked.Exchange(ref used, 0) != 0;
     public bool Readable => Volatile.Read(ref readable) != 0;
     public string? Error { get; private set; }
 
@@ -69,6 +72,8 @@ public sealed class GamepadWatch : IDisposable
                         if (held.Confirm && !was.Confirm)
                             Confirm?.Invoke();
                     }
+                    if (held.Any)
+                        Interlocked.Exchange(ref used, 1);
                     down[controller] = held;
                 }
                 foreach (var gone in down.Keys.Where(c => !seen.Contains(c)).ToArray())
@@ -95,7 +100,7 @@ public sealed class GamepadWatch : IDisposable
         }
     }
 
-    private readonly record struct Buttons(bool Cancel, bool Confirm);
+    private readonly record struct Buttons(bool Cancel, bool Confirm, bool Any);
 
     // Whether the controller's cancel and confirm buttons are down; null: the controller is
     // not read (not answering right now, or of a make whose buttons are not known). What: the
@@ -108,8 +113,10 @@ public sealed class GamepadWatch : IDisposable
             if (Gamepad.FromGameController(controller) is { } gamepad)
             {
                 what = $"Xbox-class pad {link}, cancel = B, confirm = A";
-                var held = gamepad.GetCurrentReading().Buttons;
-                return new((held & GamepadButtons.B) != 0, (held & GamepadButtons.A) != 0);
+                var now = gamepad.GetCurrentReading();
+                var held = now.Buttons;
+                double stick = new[] { now.LeftThumbstickX, now.LeftThumbstickY, now.RightThumbstickX, now.RightThumbstickY }.Max(Math.Abs);
+                return new((held & GamepadButtons.B) != 0, (held & GamepadButtons.A) != 0, held != 0 || stick > .4);
             }
             what = $"vendor {controller.HardwareVendorId:X4} product {controller.HardwareProductId:X4}, {controller.ButtonCount} buttons, {link}";
             if (controller.HardwareVendorId != SonyVendor || controller.ButtonCount <= Math.Max(SonyCancel, SonyConfirm))
@@ -119,8 +126,11 @@ public sealed class GamepadWatch : IDisposable
             }
             what += $", cancel = button {SonyCancel}, confirm = button {SonyConfirm}";
             var buttons = new bool[controller.ButtonCount];
-            controller.GetCurrentReading(buttons, new GameControllerSwitchPosition[controller.SwitchCount], new double[controller.AxisCount]);
-            return new(buttons[SonyCancel], buttons[SonyConfirm]);
+            var pad = new GameControllerSwitchPosition[controller.SwitchCount];
+            var axes = new double[controller.AxisCount];
+            controller.GetCurrentReading(buttons, pad, axes);
+            // The first four axes are the sticks (0..1, at rest in the middle).
+            return new(buttons[SonyCancel], buttons[SonyConfirm], buttons.Any(b => b) || pad.Any(p => p != GameControllerSwitchPosition.Center) || axes.Take(4).Any(a => a > 0 && Math.Abs(a - .5) > .2));
         }
         catch (Exception e) when (e is System.Runtime.InteropServices.COMException or ObjectDisposedException)
         {

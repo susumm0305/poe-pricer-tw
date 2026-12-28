@@ -1016,7 +1016,7 @@ Details: {1}</value>
     <value>Delete diagnosis data</value>
   </data>
   <data name="ToolClearAsk" xml:space="preserve">
-    <value>Delete every diagnosis ZIP on this computer?</value>
+    <value>Delete all diagnosis data on this computer (diagnosis ZIPs and single diagnostics)?</value>
   </data>
   <data name="ToolCleared" xml:space="preserve">
     <value>{0} diagnoses deleted.</value>
@@ -1117,6 +1117,9 @@ You use this at your own risk. Every price is available by key as well.</value>
   </data>
   <data name="GroundShown" xml:space="preserve">
     <value>{0} prices shown</value>
+  </data>
+  <data name="ReadMoved" xml:space="preserve">
+    <value>Not shown: you moved or clicked while the picture was being read. Press the key again.</value>
   </data>
   <data name="ReasonNone" xml:space="preserve">
     <value>priced</value>

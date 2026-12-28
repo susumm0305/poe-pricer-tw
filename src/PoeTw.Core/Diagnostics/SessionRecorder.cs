@@ -77,13 +77,14 @@ public sealed class SessionRecorder : IDisposable
         });
     }
 
+    // margin：沒有第二個候選時為無限大，寫成 null。
     private static JsonObject Label(GroundPrice p)
     {
         var l = p.Label;
         var o = new JsonObject
         {
             ["x"] = l.Box.X, ["y"] = l.Box.Y, ["w"] = l.Box.Width, ["h"] = l.Box.Height, ["text"] = l.Text, ["confidence"] = Math.Round(l.Confidence, 3), ["ms"] = Math.Round(l.Milliseconds, 1),
-            ["english"] = l.Item?.Name.English, ["count"] = l.Item?.Count ?? 1, ["margin"] = double.IsFinite(l.Match.Margin) ? Math.Round(l.Match.Margin, 1) : null, // 沒有第二個候選時為無限大 ["rival"] = l.Match.Rival, ["reason"] = p.Reason.ToString(),
+            ["english"] = l.Item?.Name.English, ["count"] = l.Item?.Count ?? 1, ["margin"] = double.IsFinite(l.Match.Margin) ? Math.Round(l.Match.Margin, 1) : null, ["rival"] = l.Match.Rival, ["reason"] = p.Reason.ToString(),
         };
         if (p.Quote is { } q)
             (o["low"], o["divine"], o["category"], o["priceAt"], o["listings"]) = (Math.Round(p.Low, 4), Math.Round(p.Divine, 6), q.Category, q.At.ToString("o"), q.Listings);
@@ -225,11 +226,15 @@ public sealed class SessionRecorder : IDisposable
     }
 
     // 「清除診斷資料」：只刪本功能產生的檔案。
-    public static int Clear(string root)
+    // single：單次診斷（一張圖與一份 JSON）的資料夾，其中的檔案都是本程式寫的。
+    public static int Clear(string root, string? single = null)
     {
-        if (!Directory.Exists(root))
-            return 0;
         int n = 0;
+        if (Directory.Exists(single))
+            foreach (var file in Directory.GetFiles(single).Where(f => Path.GetExtension(f) is ".png" or ".jpg" or ".json"))
+                (n, _) = (n + 1, Try(() => File.Delete(file)));
+        if (!Directory.Exists(root))
+            return n;
         foreach (var zip in Directory.GetFiles(root, "診斷-*.zip"))
             (n, _) = (n + 1, Try(() => File.Delete(zip)));
         foreach (var folder in Directory.GetDirectories(root, "診斷-*"))

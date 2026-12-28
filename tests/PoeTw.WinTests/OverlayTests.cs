@@ -36,8 +36,13 @@ public sealed class OverlayTests : IDisposable
     private sealed class Prices(MarketBook market) : IPrices
     {
         private readonly PriceBook book = new(market.League) { Market = market };
-        public Task<PriceBook> GetAsync() => Task.FromResult(book);
-        public PriceBook? Ready => book;
+        public Task Loading = Task.CompletedTask;
+        public async Task<PriceBook> GetAsync()
+        {
+            await Loading;
+            return book;
+        }
+        public PriceBook? Ready => Loading.IsCompleted ? book : null;
     }
 
     private readonly DataStore names = new(Path.Combine(Root, "data", "tw"), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")), _ => { });
@@ -70,6 +75,32 @@ public sealed class OverlayTests : IDisposable
         var book = new MarketBook(game, "Test");
         book.Add(new("Currency", MarketKind.Exchange), JsonNode.Parse(body.ToJsonString())!, DateTimeOffset.UtcNow);
         return book;
+    }
+
+    [Theory] // 價格還在載入時玩家已經走開：畫面上的位置不再正確，不能畫出來
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task WhoMovesWhileThePricesLoadGetsNone(bool moves, bool shown)
+    {
+        var told = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "ground-poe1.json")))!["labels"]!.AsArray();
+        var loading = new TaskCompletionSource();
+        var prices = new Prices(Market(GameId.Poe1, told.Select(l => (string?)l!["english"]).OfType<string>())) { Loading = loading.Task };
+        var settings = new Settings { GroundMinimum = 0 };
+        var screen = new Still(GameId.Poe1);
+        using var ground = new GroundGameWindow(readers, () => prices.Ready, settings, TimeProvider.System);
+        using var engine = new OverlayEngine(GameWindows.Standard(pipeline, ground: ground), screen, prices, () => RumourBook.LoadCached(), settings, TimeProvider.System, _ => { });
+        bool acted = false, drew = false;
+        engine.PlayerActed = () => Interlocked.Exchange(ref acted, false);
+        engine.Draw += s => drew |= s is { Labels.Length: > 0 };
+        engine.Toggle();
+        await Task.Delay(3000, TestContext.Current.CancellationToken);
+        Assert.False(drew);
+        Volatile.Write(ref acted, moves);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        loading.SetResult();
+        await engine.IdleAsync();
+        Assert.Equal(shown, drew);
+        Assert.Equal(1, screen.Captures);
     }
 
     [Theory]

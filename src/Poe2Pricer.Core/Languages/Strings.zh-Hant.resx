@@ -1018,7 +1018,7 @@
     <value>清除診斷資料</value>
   </data>
   <data name="ToolClearAsk" xml:space="preserve">
-    <value>刪除這台電腦上的所有診斷 ZIP？</value>
+    <value>刪除這台電腦上的所有診斷資料（診斷 ZIP 與單次診斷的畫面）？</value>
   </data>
   <data name="ToolCleared" xml:space="preserve">
     <value>已清除 {0} 份診斷資料。</value>
@@ -1119,6 +1119,9 @@ Path of Exile 官方開發者文件（pathofexile.com/developer/docs）規定：
   </data>
   <data name="GroundShown" xml:space="preserve">
     <value>已標示 {0} 個價格</value>
+  </data>
+  <data name="ReadMoved" xml:space="preserve">
+    <value>沒有顯示：讀取期間移動了角色或點了滑鼠，請再按一次。</value>
   </data>
   <data name="ReasonNone" xml:space="preserve">
     <value>有價格</value>

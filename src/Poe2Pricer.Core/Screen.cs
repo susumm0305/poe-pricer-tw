@@ -203,7 +203,22 @@ public sealed class WindowsGameScreen : IGameScreen, IDisposable
     // (the game is black). Review R1/R12 (23.10.2026).
     private long troubleSince = -1;
 
-    public GameCapture.Frame? Capture(Box? area = null) => CaptureOnce(area) is { } frame ? frame with { Game = Game } : null;
+    public GameCapture.Frame? Capture(Box? area = null)
+    {
+        try
+        {
+            return CaptureOnce(area) is { } frame ? frame with { Game = Game } : null;
+        }
+        finally
+        {
+            if (!KeepCapturing)
+                GameCapture.EndWindowCapture();
+        }
+    }
+
+    // The capture of the window stays open between two pictures (automatic reading). Reading by
+    // key press opens it for each press: see GameCapture.EndWindowCapture.
+    public bool KeepCapturing { get; set; }
 
     private GameCapture.Frame? CaptureOnce(Box? area)
     {
@@ -250,6 +265,8 @@ public sealed class WindowsGameScreen : IGameScreen, IDisposable
     public GameCapture.Shot? Snapshot()
     {
         var shot = GameCapture.Snapshot(gameWindow, config.PopupSize, FromWindow);
+        if (!KeepCapturing)
+            GameCapture.EndWindowCapture();
         if (FromWindow && gameWindow != 0 && (shot is null || GameCapture.IsBlack(shot.Picture)))
         {
             var screen = GameCapture.Snapshot(gameWindow, config.PopupSize);

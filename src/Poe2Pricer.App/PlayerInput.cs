@@ -1,15 +1,20 @@
 using System.Runtime.InteropServices;
+using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace Poe2Pricer.App;
 
-// Whether the player did something since the last question: pressed a mouse button or a key that
-// moves the character. After a read by key the labels stand still while the view may move, so
-// they are taken away (OverlayEngine.PlayerActed). Only the state of these few keys is asked,
-// nothing is recorded.
-public sealed class PlayerInput
+// Whether the player did something since the last question: pressed a mouse button, turned the
+// wheel, or pressed a key that moves the character or closes or turns a panel. After a read by
+// key the labels stand still while the view may move, so they are taken away
+// (OverlayEngine.PlayerActed). Only the state of these few keys is asked, nothing is recorded
+// and nothing is sent. The wheel has no state to ask: Windows reports it (raw input), only
+// while the question is being asked, that is while something is read or shown.
+public sealed class PlayerInput : IDisposable
 {
-    // The mouse's five buttons, W A S D, the arrow keys, space (dodge).
-    private static readonly int[] Watched = [0x01, 0x02, 0x04, 0x05, 0x06, 0x57, 0x41, 0x53, 0x44, 0x25, 0x26, 0x27, 0x28, 0x20];
+    // The mouse's five buttons, W A S D, the arrow keys, space (dodge); Esc, Enter, Tab, I
+    // (inventory), Page Up, Page Down.
+    private static readonly int[] Watched = [0x01, 0x02, 0x04, 0x05, 0x06, 0x57, 0x41, 0x53, 0x44, 0x25, 0x26, 0x27, 0x28, 0x20, 0x1B, 0x0D, 0x09, 0x49, 0x21, 0x22];
 
     // A key already held when the labels came (walking while pressing the hotkey) counts after a
     // while, so that the prices can be read at all.
@@ -18,12 +23,30 @@ public sealed class PlayerInput
     private readonly long[] heldSince = new long[Watched.Length];
     private long askedAt;
 
+    private readonly Dispatcher dispatcher;
+    private readonly DispatcherTimer rest;
+    private HwndSource? window;
+    private bool listening; // on the dispatcher's thread
+    private int wheel;
+
+    public PlayerInput(Dispatcher dispatcher)
+    {
+        this.dispatcher = dispatcher;
+        rest = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
+        {
+            if (Environment.TickCount64 - Interlocked.Read(ref askedAt) > 1000)
+                Listen(false);
+        }, dispatcher) { IsEnabled = false };
+    }
+
     public bool Acted()
     {
         long now = Environment.TickCount64;
         // Not asked for a while: a new set of labels, what is held now was held before them.
-        bool anew = now - askedAt > 400, acted = false;
-        askedAt = now;
+        bool anew = now - Interlocked.Exchange(ref askedAt, now) > 400;
+        if (anew)
+            dispatcher.BeginInvoke(() => Listen(true));
+        bool acted = Interlocked.Exchange(ref wheel, 0) != 0 && !anew;
         for (int i = 0; i < Watched.Length; i++)
         {
             short state = GetAsyncKeyState(Watched[i]);
@@ -46,5 +69,54 @@ public sealed class PlayerInput
         return acted;
     }
 
+    // Raw input of the mouse to a window nobody sees, also while the game is in front.
+    private void Listen(bool on)
+    {
+        if (on == listening)
+            return;
+        if (window is null)
+        {
+            window = new HwndSource(new HwndSourceParameters("poe-pricer-tw wheel") { ParentWindow = -3 /* HWND_MESSAGE */, WindowStyle = 0, Width = 0, Height = 0 });
+            window.AddHook(Message);
+        }
+        var mouse = new RAWINPUTDEVICE { UsagePage = 1, Usage = 2, Flags = on ? 0x100u /* RIDEV_INPUTSINK */ : 1u /* RIDEV_REMOVE */, Target = on ? window.Handle : 0 };
+        listening = RegisterRawInputDevices([mouse], 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()) ? on : listening;
+        rest.IsEnabled = listening;
+    }
+
+    private nint Message(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        if (message == 0x00FF /* WM_INPUT */)
+        {
+            uint size = (uint)Marshal.SizeOf<RAWMOUSEINPUT>();
+            if (GetRawInputData(lParam, 0x10000003 /* RID_INPUT */, out var input, ref size, (uint)Marshal.SizeOf<RAWINPUTHEADER>()) != uint.MaxValue
+                && input.Header.Type == 0 /* RIM_TYPEMOUSE */ && (input.ButtonFlags & 0x0C00 /* wheel, tilt wheel */) != 0)
+                Interlocked.Exchange(ref wheel, 1);
+        }
+        return 0;
+    }
+
+    public void Dispose()
+    {
+        rest.Stop();
+        Listen(false);
+        window?.Dispose();
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct RAWINPUTDEVICE { public ushort UsagePage, Usage; public uint Flags; public nint Target; }
+    [StructLayout(LayoutKind.Sequential)] private struct RAWINPUTHEADER { public uint Type, Size; public nint Device, Param; }
+    // RAWINPUT with its RAWMOUSE: two bytes of padding stand between Flags and the buttons.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RAWMOUSEINPUT
+    {
+        public RAWINPUTHEADER Header;
+        public ushort Flags, Padding, ButtonFlags, ButtonData;
+        public uint RawButtons;
+        public int LastX, LastY;
+        public uint ExtraInformation;
+    }
+
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool RegisterRawInputDevices([In] RAWINPUTDEVICE[] devices, uint count, uint size);
+    [DllImport("user32.dll")] private static extern uint GetRawInputData(nint input, uint command, out RAWMOUSEINPUT data, ref uint size, uint headerSize);
 }

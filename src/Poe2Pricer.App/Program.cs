@@ -235,7 +235,8 @@ public static class Program
         using var ground = new Poe2Pricer.Core.Ground.GroundGameWindow(readers, () => prices.Ready, settings, TimeProvider.System);
         var windows = GameWindows.Standard(pipeline, trade, chain, ground);
         using var engine = new OverlayEngine(windows, screen, prices, () => rumourBook, settings, TimeProvider.System, FileLog.Write, chain, explosives);
-        engine.PlayerActed = new PlayerInput().Acted;
+        using var input = new PlayerInput(app.Dispatcher);
+        engine.PlayerActed = input.Acted;
         chain.Changed += engine.ChainChanged;
         using var chainTracker = new ChainTracker(chain, FileLog.Write);
         // A rumour panel read before the lines were drawn has lines without a name, and on a
@@ -265,6 +266,7 @@ public static class Program
         void ApplyCapture(Settings s)
         {
             screen.GameWindowOnly = s.CaptureGameWindow;
+            screen.KeepCapturing = s.AutomaticReading;
             overlay.ExcludeFromCapture(!s.CaptureGameWindow || screen.FellBack);
         }
         ApplyCapture(settings);
@@ -428,6 +430,7 @@ public static class Program
         // The gamepad's cancel button, read like Esc, and its confirm button (GamepadWatch).
         using var pad = new GamepadWatch { Active = () => screen.InFront, Cancel = () => engine.Escaped("the gamepad's cancel button"), Confirm = () => engine.Confirmed("the gamepad's confirm button"), Log = FileLog.Write };
         engine.GamepadReadable = () => pad.Readable;
+        engine.PlayerActed = () => pad.Used() | input.Acted();
         using var foreground = new ForegroundWatcher();
         foreground.Changed += engine.ForegroundChanged;
         // The diagnosis of the first tab: started and stopped by the user, written on this
@@ -896,7 +899,7 @@ public static class Program
                         break;
                     case "diagnosis-clear":
                         if (!diagnosis.Running && Poe2Pricer.Ui.Views.AskWindow.Ask(window, Texts.Get("ToolClear"), Texts.Get("ToolClearAsk"), Texts.Get("ToolClear"), Texts.Get("Cancel")) == 0)
-                            model.Tool.Diagnosis = Texts.Get("ToolCleared", PoeTw.Core.Diagnostics.SessionRecorder.Clear(DiagnosticControl.Folder));
+                            model.Tool.Diagnosis = Texts.Get("ToolCleared", PoeTw.Core.Diagnostics.SessionRecorder.Clear(DiagnosticControl.Folder, diagnosticsFolder));
                         break;
                     case "data-update":
                         Status(Texts.Get("ToolDataChecking"));

@@ -62,12 +62,14 @@ public static class GroundValuer
             return new(label, null, NoPrice.NotAnItem);
         if (item.Prefixes is { Count: > 0 })
             return new(label, null, NoPrice.Hidden);
-        var rows = book.Unique(item.Name.English).Where(q => !q.Corrupted && q.Links < 5 && string.Equals(q.Base, label.Base, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var all = book.Unique(item.Name.English).Where(q => !q.Corrupted && string.Equals(q.Base, label.Base, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var rows = all.Where(q => q.Links < 5).ToArray();
         if (rows.Length == 0)
             return new(label, null, NoPrice.NoQuote);
         if (rows.Max(q => q.Low) > rows.Min(q => q.Low) * 1.25m)
             return new(label, null, NoPrice.Hidden);
-        return Priced(label, rows.MaxBy(q => q.Listings ?? 0)!, 1, false, options);
+        // 標籤看不到連結數；六連明顯較貴時，顯示的是最低價。
+        return Priced(label, rows.MaxBy(q => q.Listings ?? 0)!, 1, all.Any(q => q.Links == 6 && q.Low > rows.Max(r => r.Low) * 1.25m), options);
     }
 
     private static GroundPrice Priced(GroundText label, Quote quote, int count, bool atLeast, GroundOptions options)

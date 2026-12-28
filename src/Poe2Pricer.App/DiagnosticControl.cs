@@ -101,7 +101,8 @@ public sealed class DiagnosticControl(OverlayEngine engine, GroundGameWindow gro
         r.Panel(Names.GetValueOrDefault(window, window), picture.Shown, picture.Labels.Length, picture.Labels.Count(l => l.Text?.Contains('?') == true), part);
     }
 
-    // 每 10 秒記錄本程式的用量；每分鐘在遊戲中量一次畫面更新率：先照常讀取，再暫停讀取各 3 秒。
+    // 每 10 秒記錄本程式的用量。自動讀取時每分鐘另量一次畫面更新率：先照常讀取，再暫停讀取各 3 秒。
+    // 按鍵讀取時不量：量更新率要連續擷取視窗，而這個模式只在按鍵時擷取。
     private void Tick()
     {
         if (Interlocked.Exchange(ref measuring, 1) == 1)
@@ -110,7 +111,7 @@ public sealed class DiagnosticControl(OverlayEngine engine, GroundGameWindow gro
         {
             if (recorder is not { } r)
                 return;
-            if (++ticks % 6 != 0 || !screen.InFront)
+            if (!automatic() || ++ticks % 6 != 0 || !screen.InFront)
             {
                 r.Performance();
                 return;

@@ -13,6 +13,7 @@
     <ProjectReference Include="../../src/Poe2Pricer.Core/Poe2Pricer.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../src/Poe2Pricer.App/PlayerInput.cs" Link="PlayerInput.cs" />
     <Using Include="Xunit" />
     <Using Include="PoeTw.Core" />
     <Using Include="System.IO" />

@@ -12,6 +12,8 @@ namespace PoeTw.Core.Ground;
 public sealed partial record ItemTooltip(GroundText Title, int Count, int? GemLevel, int GemQuality, bool Corrupted, bool Unidentified)
 {
     public const int Farthest = 16; // 標題字最遠在名稱下方幾個行高內
+    private const int Longest = 60; // 整個說明視窗最長幾個行高；內容之間的空白不超過 Break 個行高
+    private const int Break = 4;
 
     public static ItemTooltip? Find(IReadOnlyList<GroundText> texts, NameIndex names, Point? pointer)
     {
@@ -36,9 +38,24 @@ public sealed partial record ItemTooltip(GroundText Title, int Count, int? GemLe
                 continue;
             double distance = Math.Abs(Middle(title.Box) - at.X) + Math.Abs(title.Box.Y - at.Y) * .5;
             if (distance < nearest)
-                (nearest, best) = (distance, Of(title, body, names));
+                (nearest, best) = (distance, Of(title, Whole(title, texts), names));
         }
         return best;
+    }
+
+    // 名稱以下的整個說明視窗：「已汙染」在最下面，長說明會離名稱很遠。
+    private static GroundText[] Whole(GroundText title, IReadOnlyList<GroundText> texts)
+    {
+        var lines = new List<GroundText>();
+        int bottom = title.Box.Bottom, height = title.Box.Height;
+        foreach (var t in texts.Where(t => t.Box.Y > title.Box.Y && t.Box.Y - title.Box.Bottom < height * Longest && Math.Abs(Middle(t.Box) - Middle(title.Box)) < height * 2.5).OrderBy(t => t.Box.Y))
+        {
+            if (t.Box.Y - bottom > height * Break)
+                break;
+            lines.Add(t);
+            bottom = Math.Max(bottom, t.Box.Bottom);
+        }
+        return [.. lines];
     }
 
     private static double Middle(Rect r) => r.X + r.Width / 2.0;
@@ -72,7 +89,7 @@ public sealed partial record ItemTooltip(GroundText Title, int Count, int? GemLe
 }
 
 // 說明視窗的價格。High 大於 Low：變體不同、價格差異大，兩端都列出，不挑一個當答案。
-public sealed record TooltipPrice(ItemTooltip Item, Quote? Quote, NoPrice Reason, decimal Low = 0, decimal LowDivine = 0, decimal High = 0, decimal HighDivine = 0)
+public sealed record TooltipPrice(ItemTooltip Item, Quote? Quote, NoPrice Reason, decimal Low = 0, decimal LowDivine = 0, decimal High = 0, decimal HighDivine = 0, Quote? SixLink = null, bool AtLeast = false)
 {
     public bool Shown => Reason == NoPrice.None;
 
@@ -85,10 +102,17 @@ public sealed record TooltipPrice(ItemTooltip Item, Quote? Quote, NoPrice Reason
             return new(item, null, NoPrice.Hidden);
         if (name.Unique)
         {
-            var rows = book.Unique(name.English).Where(q => q.Links < 5 && (item.Title.Base is null || string.Equals(q.Base, item.Title.Base, StringComparison.OrdinalIgnoreCase))).ToArray();
+            // 穢生傳奇在市場上是另外的物品，價格常差百倍；其他前綴沒有對應的價格。
+            var prefixes = item.Title.Item.Prefixes ?? [];
+            if (prefixes.Any(p => p != "MutatedUniqueName"))
+                return new(item, null, NoPrice.Hidden);
+            string english = (prefixes.Count > 0 ? "Foulborn " : "") + name.English;
+            var all = book.Unique(english).Where(q => (item.Title.Base is null || string.Equals(q.Base, item.Title.Base, StringComparison.OrdinalIgnoreCase))).ToArray();
             // 汙染的傳奇價格另列；沒有時不拿未汙染的價格代替。
-            var same = rows.Where(q => q.Corrupted == item.Corrupted).ToArray();
-            return Range(item, same.Length > 0 ? same : item.Corrupted ? [] : rows, 1);
+            var same = all.Where(q => q.Corrupted == item.Corrupted).ToArray();
+            var rows = same.Length > 0 ? same : item.Corrupted ? [] : all;
+            // 說明視窗的文字沒有連結數：以沒有連結的價格為準，六連的價格另外列出。
+            return Range(item, rows.Where(q => q.Links < 5).ToArray(), 1) with { SixLink = rows.Where(q => q.Links == 6).MinBy(q => q.Low) };
         }
         if (book.Exchange(name.English) is { } quote)
             return item.Title.Item.Prefixes is { Count: > 0 } ? new(item, quote, NoPrice.Hidden) : Range(item, [quote], item.Count);
@@ -97,7 +121,8 @@ public sealed record TooltipPrice(ItemTooltip Item, Quote? Quote, NoPrice Reason
             var gems = book.Gem(name.English).Where(q => q.Corrupted == item.Corrupted).ToArray();
             // 等級與品質都相符，或市場上最接近且不高於手上這顆的一筆。
             var fit = gems.Where(q => (q.GemLevel ?? 1) <= (item.GemLevel ?? 1) && q.GemQuality <= item.GemQuality).OrderByDescending(q => q.GemLevel ?? 1).ThenByDescending(q => q.GemQuality).Take(1).ToArray();
-            return fit.Length > 0 ? Range(item, fit, 1) : new(item, null, gems.Length > 0 ? NoPrice.Hidden : NoPrice.NoQuote);
+            // 不完全相符時是較低等級或品質的價格，標成「≥」。
+            return fit.Length > 0 ? Range(item, fit, 1) with { AtLeast = fit[0].GemLevel != (item.GemLevel ?? 1) || fit[0].GemQuality != item.GemQuality } : new(item, null, gems.Length > 0 ? NoPrice.Hidden : NoPrice.NoQuote);
         }
         return new(item, null, GroundRules.Equipment(name.Class) || GroundRules.Map(name.Class) ? NoPrice.Hidden : NoPrice.NoQuote);
     }
@@ -115,9 +140,10 @@ public sealed record TooltipPrice(ItemTooltip Item, Quote? Quote, NoPrice Reason
     // 例："12 c"、"5 × 3.4 c = 17 c"、"0.8–3.2 div"。
     public string Text(MarketBook book, GroundOptions options, DateTimeOffset now)
     {
-        string One(decimal low, decimal divine) => GroundValuer.Text(new(Item.Title, Quote, NoPrice.None, low, divine), book, options, now);
+        string One(decimal low, decimal divine, Quote? other = null) => GroundValuer.Text(new(Item.Title, other ?? Quote, NoPrice.None, low, divine, AtLeast), book, options, now);
+        string six = SixLink is { } s && s.Low > High * 1.25m ? "（6L " + One(s.Low, s.Divine, s) + "）" : "";
         if (High > Low)
-            return One(Low, LowDivine) + " – " + One(High, HighDivine);
-        return Item.Count > 1 && Quote is { } q && q.Low * Item.Count == Low ? $"{Item.Count} × {One(q.Low, q.Divine)} = {One(Low, LowDivine)}" : One(Low, LowDivine);
+            return One(Low, LowDivine) + " – " + One(High, HighDivine) + six;
+        return Item.Count > 1 && Quote is { } q && q.Low * Item.Count == Low ? $"{Item.Count} × {One(q.Low, q.Divine)} = {One(Low, LowDivine)}" : One(Low, LowDivine) + six;
     }
 }

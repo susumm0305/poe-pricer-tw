@@ -177,6 +177,18 @@ public static class GameCapture
     private static WindowCapture? windowCapture;
     private static readonly object windowGate = new();
 
+    // Ends the capture kept for the window. Between two key presses it must not run: the pool
+    // holds the frame that came right after the last press, and the next press would get that
+    // old picture (and nothing of the window is to be captured without a press).
+    public static void EndWindowCapture()
+    {
+        lock (windowGate)
+        {
+            windowCapture?.Dispose();
+            windowCapture = null;
+        }
+    }
+
     private static Mat? GrabWindow(nint window, POINT origin, int width, int height, Rect part)
     {
         lock (windowGate)

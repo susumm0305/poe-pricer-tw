@@ -2,7 +2,8 @@ using OpenCvSharp;
 
 namespace PoeTw.Core.Ground;
 
-// 價格牌的位置：優先放在標籤右側，其次左側，再往外找空位；不蓋住任何標籤或其他價格牌。
+// 價格牌的位置：優先放在標籤右側，其次左側，再往外找空位；不蓋住任何標籤或其他價格牌，
+// 也不越過它們：隔著別的標籤，看起來就像是那個物品的價格。
 public static class TagLayout
 {
     private const int Gap = 4;
@@ -18,7 +19,7 @@ public static class TagLayout
             int y = label.Y + (label.Height - tag.Height) / 2;
             foreach (var spot in Spots(label, tag, y))
             {
-                if (spot.X < 0 || spot.Right > screen.Width || spot.Y < 0 || spot.Bottom > screen.Height || taken.Any(t => Overlap(t, spot)))
+                if (spot.X < 0 || spot.Right > screen.Width || spot.Y < 0 || spot.Bottom > screen.Height || taken.Any(t => t != label && Overlap(t, Way(label, spot))))
                     continue;
                 placed[i] = spot;
                 taken.Add(spot);
@@ -27,6 +28,9 @@ public static class TagLayout
         }
         return placed;
     }
+
+    // 從標籤邊緣到價格牌外側的整段範圍。
+    private static Rect Way(Rect label, Rect spot) => spot.X >= label.Right ? spot with { X = label.Right, Width = spot.Right - label.Right } : spot with { Width = label.X - spot.X };
 
     private static IEnumerable<Rect> Spots(Rect label, Size tag, int y)
     {

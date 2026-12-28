@@ -89,7 +89,7 @@ public class DataTests
     {
         var root = Temporary();
         using var picture = new Mat(1440, 2560, MatType.CV_8UC3, new Scalar(200, 200, 200));
-        var item = new GroundText(new Rect(1200, 700, 200, 34), "混沌石", .99f, new LabelMatch(new LabelItem(new("Chaos Orb", "混沌石", "StackableCurrency", false), 3), Doubt.None, double.PositiveInfinity), 8);
+        var item = new GroundText(new Rect(1200, 700, 200, 34), "混沌石", .99f, new LabelMatch(new LabelItem(new("Chaos Orb", "混沌石", "StackableCurrency", false), 3), Doubt.None, double.PositiveInfinity, Rival: "富豪石"), 8);
         var chat = item with { Box = new Rect(100, 900, 200, 34), Text = "聊天內容" };
         var scan = new GroundScan([item, chat], 100, 200, 2);
         using var recorder = new SessionRecorder(root, new JsonObject { ["program"] = "test" });
@@ -106,6 +106,8 @@ public class DataTests
         var events = Read("events.jsonl");
         Assert.Contains("混沌石", events);
         Assert.DoesNotContain("聊天內容", events);
+        Assert.Contains("\"reason\":\"NoQuote\"", events);
+        Assert.Contains("\"rival\":\"富豪石\"", events);
         Assert.DoesNotContain("somebody", events);
         Assert.Contains("- 祭祀", Read("摘要.md"));
         using var bytes = new MemoryStream();

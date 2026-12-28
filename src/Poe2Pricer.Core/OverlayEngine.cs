@@ -99,6 +99,9 @@ public sealed class OverlayEngine : IDisposable
     // loses the foreground, or the key comes again.
     private readonly ITimer settled;
     private DateTimeOffset settledUntil;
+    // A picture taken by key press is being read, or its prices are still loading: what the
+    // player does meanwhile already makes its places wrong.
+    private bool reading;
     private bool Automatic => settings.AutomaticReading;
 
     // Nothing is captured while set: the diagnosis measures the game's frame rate without us.
@@ -165,12 +168,24 @@ public sealed class OverlayEngine : IDisposable
             return;
         var stands = open.Window is Ground.GroundGameWindow ? TimeSpan.FromSeconds(Math.Clamp(settings.ManualSeconds, 1, 60)) : Tuning.Control.PanelStands;
         settledUntil = time.GetUtcNow() + stands;
-        PlayerActed(); // what was pressed before counts no more
         settled.Change(Tuning.Control.SettledEvery, Tuning.Control.SettledEvery);
     }
 
     private async Task SettledAsync()
     {
+        if (reading)
+        {
+            if (!PlayerActed())
+                return;
+            reading = false;
+            if (open is not null)
+                Hide();
+            else
+                generation++;
+            log("not shown: the player moved while the picture was read");
+            Status?.Invoke(new(Texts.Get("ReadMoved")));
+            return;
+        }
         if (Automatic || open is null)
         {
             settled.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -617,6 +632,12 @@ public sealed class OverlayEngine : IDisposable
         try
         {
             var total = Stopwatch.StartNew();
+            if (!Automatic)
+            {
+                PlayerActed(); // what was pressed before counts no more
+                reading = true;
+                settled.Change(Tuning.Control.SettledEvery, Tuning.Control.SettledEvery);
+            }
             var context = Context();
             var (frame, found) = await Task.Run(async () =>
             {
@@ -681,6 +702,7 @@ public sealed class OverlayEngine : IDisposable
         }
         finally
         {
+            reading = false;
             Release();
         }
     }
