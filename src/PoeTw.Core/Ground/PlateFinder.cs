@@ -9,8 +9,8 @@ public static class PlateFinder
 {
     // Closed：至少一側緊接著底板邊界。Before／After：第一筆之前、最後一筆之後到底板盡頭的留白（以字高計）。
     // Box：給辨識用的範圍，高度固定為字高的 1.4 倍，之後所有以字高計的判斷都以它為準；底板實際多高因過濾器而異
-    // （實機量到 1.9 倍）。Outer：整塊底板。
-    public readonly record struct Plate(Rect Box, bool Closed, double Before, double After, Rect Outer);
+    // （實機量到 1.9 倍）。Outer：整塊底板。Covered：一端緊貼著面板的邊緣，名稱可能被蓋住一段。
+    public readonly record struct Plate(Rect Box, bool Closed, double Before, double After, Rect Outer, bool Covered);
 
     private const double RowsNeeded = .8; // 至少這麼多列在同一個 x 有變化才算邊界
     private const double Margin = .1; // 而且最上與最下這一部分也要有：文字筆畫碰不到留白
@@ -19,8 +19,9 @@ public static class PlateFinder
     public static List<Plate> Find(Mat bgr, IReadOnlyList<Rect> boxes)
     {
         var plates = new List<Plate>();
+        var walls = Walls(bgr);
         foreach (var line in Lines(boxes))
-            foreach (var plate in Cut(bgr, line))
+            foreach (var plate in Cut(bgr, line, walls))
                 if (!plates.Any(p => Same(p.Box, plate.Box)))
                     plates.Add(plate);
         return plates;
@@ -56,7 +57,7 @@ public static class PlateFinder
 
     // reach：往偵測框外找多遠（以高度計）。文字一直延伸到範圍邊緣時加倍再找：長名稱（英文尤其長）
     // 只偵測到一小段時，固定的範圍會把名稱截斷，剩下的字可能是另一個物品。
-    private static unsafe List<Plate> Cut(Mat bgr, List<Rect> line, int heights = 4)
+    private static unsafe List<Plate> Cut(Mat bgr, List<Rect> line, List<(int X, int Top, int Bottom)> walls, int heights = 4)
     {
         int height = (int)line.Average(b => b.Height);
         var (top, bottom, seen) = Band(bgr, line, height);
@@ -155,12 +156,13 @@ public static class PlateFinder
             if (covered < em * .5 || inkTo - inkFrom < em * 1.1)
                 continue;
             if (heights < 32 && grounds.Any(g => g.From == 0 && from > 0 && inkFrom < g.To && inkTo > g.From || g.To == width && to < bgr.Width && inkFrom < g.To && inkTo > g.From))
-                return Cut(bgr, line, heights * 2);
+                return Cut(bgr, line, walls, heights * 2);
             var ground = grounds.First(g => inkFrom >= g.From && inkTo <= g.To);
             // 左右各留一點底板；附近有底板邊界就到邊界為止，碰到別的筆畫就停。
             int left = Math.Max(ground.From, Side(inkFrom, -1)), right = Math.Min(ground.To, Side(inkTo - 1, 1) + 1);
             found.Add(new(new Rect(from + left, upper, right - left, tall), left > 0 && edge[left - 1] || right < width && edge[right] || left == ground.From || right == ground.To,
-                (inkFrom - ground.From) / em, (ground.To - inkTo) / em, new Rect(from + left, top, right - left, bottom - top)));
+                (inkFrom - ground.From) / em, (ground.To - inkTo) / em, new Rect(from + left, top, right - left, bottom - top),
+                walls.Any(w => w.Top <= top && w.Bottom >= bottom && new[] { ground.From, ground.To, left, right }.Any(end => Math.Abs(from + end - w.X) <= em * .35))));
         }
         return found;
 
@@ -199,6 +201,42 @@ public static class PlateFinder
             }
         }
         return best;
+    }
+
+    // 面板（物品欄、倉庫）的左右邊緣：貫穿畫面三成以上高度、幾乎每一列都有明顯變化的垂直直線。
+    // 標籤的外框只有幾十個像素高；地面的紋理斷斷續續，連不成這麼長。方向不必一致：旁邊貼著亮色標籤時明暗會反過來。
+    private static unsafe List<(int X, int Top, int Bottom)> Walls(Mat bgr)
+    {
+        // Clear 由實機畫面選定：24 時一張草地就有上千條假的線，80 時 8 張地面畫面合計 1 條，倉庫與合成面板的邊緣都還在。
+        const int Step = 2, Clear = 80, Most = 30;
+        int w = bgr.Width, h = bgr.Height, needed = (int)(h * .3);
+        var found = new List<(int X, int Top, int Bottom)>();
+        // 每一行正在進行中的一段：起點、最後一個相符的列、分數（不符的列扣兩分，扣完就中斷）。
+        int[] start = new int[w], last = new int[w], score = new int[w];
+        for (int y = 0; y < h + Step; y += Step)
+        {
+            byte* row = y < h ? (byte*)bgr.Ptr(y) : null;
+            for (int x = 1; x < w - 1; x++)
+            {
+                if (row is not null)
+                {
+                    byte* a = row + (x - 1) * 3, b = row + (x + 1) * 3;
+                    if (Math.Abs(b[0] - a[0]) + Math.Abs(b[1] - a[1]) + Math.Abs(b[2] - a[2]) >= Clear)
+                    {
+                        if (score[x] == 0)
+                            start[x] = y;
+                        (last[x], score[x]) = (y, Math.Min(Most, score[x] + 1));
+                        continue;
+                    }
+                    if ((score[x] = Math.Max(0, score[x] - 2)) > 0)
+                        continue;
+                }
+                if (last[x] - start[x] >= needed)
+                    found.Add((x, start[x], last[x]));
+                (start[x], last[x], score[x]) = (y, y, 0);
+            }
+        }
+        return found;
     }
 
     // 直線往底板的上方與下方都繼續延伸：是蓋住標籤的面板（物品欄、倉庫）的邊緣，不是標籤的外框。

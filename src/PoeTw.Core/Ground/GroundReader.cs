@@ -58,7 +58,11 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
     private static GroundText[] Known(GroundText[] texts, PlateFinder.Plate plate)
     {
         for (int i = 0; i < texts.Length; i++)
-            texts[i] = texts[i] with { Box = texts[i].Box with { Y = plate.Outer.Y, Height = plate.Outer.Height } };
+            texts[i] = texts[i] with
+            {
+                Box = texts[i].Box with { Y = plate.Outer.Y, Height = plate.Outer.Height },
+                Match = plate.Covered && texts[i].Item is not null ? texts[i].Match with { Item = null, Doubt = Doubt.Unclear } : texts[i].Match,
+            };
         // 底板兩側的留白相同，就是整塊底板，不需要用文字的位置推算（兩者相差半個字以上時，
         // 底板可能連地面的雜訊一起算進去了，仍以文字為準）。
         if (texts is [{ Item: not null } only] && plate.Before < .6 && Math.Abs(plate.Before - plate.After + (only.Text.EndsWith('）') ? .5 : 0)) < .15
@@ -99,10 +103,9 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
             usual = sides[sides.Length / 2];
         // 實機的標籤留白約 .25 個字高，量到的會少一點。
         double needed = Math.Clamp(usual * .4, .08, .2);
-        bool Covered(double before, double after, bool bracket) =>
-            Math.Min(before, after) < needed * .6 || before + after < needed * 2 // 文字置中，兩側一起看：單側少一兩個像素不算被遮住
-            || !bracket && Math.Min(before, after) < usual * .5 && Math.Abs(before - after) > Math.Max(.28, usual * .75); // 完整的標籤左右對稱；被切掉一段的一邊寬一邊窄。全形右括號自己就有半個字的空白
-        return [.. texts.Select(t => t.Item is not null && Covered(t.Before ?? needed, t.After ?? needed, t.Text.EndsWith('）') || t.Text.EndsWith(')')) ? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } } : t)];
+        bool Covered(double before, double after) =>
+            Math.Min(before, after) < needed * .6 || before + after < needed * 2; // 文字置中，兩側一起看：單側少一兩個像素不算被遮住
+        return [.. texts.Select(t => t.Item is not null && Covered(t.Before ?? needed, t.After ?? needed) ? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } } : t)];
     }
 
     private GroundText[] ReadLine(Mat bgr, Rect box)
@@ -152,6 +155,10 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         // 沒有名稱以間隔號開頭或結尾：另一半被遮住了。
         if (chars[0].Char is '·' or '．' || chars[^1].Char is '·' or '．')
             return true;
+        // 「x持盾者」「催化劑x」：數量只剩一半。
+        if (chars.Length > 1 && (Times(chars[0].Char) && chars[1].Char > 0x2E80 || Times(chars[^1].Char) && chars[^2].Char > 0x2E80))
+            return true;
+        static bool Times(char c) => c is 'x' or 'X' or '×';
         double em = Letter(crop.Size(), chars);
         // 辨識給的字位置偏右約 .2 個字寬；完整的字離外框至少半個字加上留白。
         static double Half(char c) => c > 0x2E80 ? .28 : .1;
