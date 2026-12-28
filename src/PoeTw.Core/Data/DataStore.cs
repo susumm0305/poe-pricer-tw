@@ -40,6 +40,8 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
         try
         {
             var active = NameData.Load(Active(game));
+            if (active.Ids.Count == 0)
+                active.Ids = own.Ids;
             return active.Game == game && Compare(active.Patch, own.Patch) >= 0 ? active : own;
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)

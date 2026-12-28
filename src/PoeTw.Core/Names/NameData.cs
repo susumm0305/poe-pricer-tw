@@ -18,6 +18,9 @@ public sealed class NameData
     // ClientStrings 代碼 → (英文, 繁中) 格式字串。
     public required IReadOnlyDictionary<string, (string English, string Chinese)> Strings { get; init; }
 
+    // 官方物品代號（Metadata/Items/ 之下）→ 英文名稱與圖檔名；官方成交資料以代號標示物品。舊版資料沒有。
+    public IReadOnlyDictionary<string, (string English, string Art)> Ids { get; set; } = new Dictionary<string, (string, string)>();
+
     public static NameData Load(string file) => Parse(File.ReadAllText(file));
 
     // 格式不符或內容殘缺一律丟出 InvalidDataException，呼叫端沿用舊版。
@@ -39,6 +42,7 @@ public sealed class NameData
                 Patch = (string)root["patch"]!,
                 Items = items,
                 Uniques = uniques,
+                Ids = root["ids"]?.AsObject().ToDictionary(i => i.Key, i => ((string)i.Value![0]!, (string)i.Value[1]!)) ?? [],
                 Strings = root["strings"]!.AsObject().ToDictionary(s => s.Key, s => ((string)s.Value![0]!, (string)s.Value[1]!)),
             };
         }

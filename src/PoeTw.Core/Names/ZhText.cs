@@ -68,8 +68,12 @@ public static class ZhText
             yield return form;
     }
 
+    // 有沒有中文字：繁中客戶端也會顯示英文名稱（按住 Alt 時，或開啟「物品名稱顯示英文」的選項）。
+    public static bool Chinese(string text) => text.Any(c => c > 0x2E80 && char.IsLetter(c));
+
     // 全形轉半形、相容字形歸一；保留括號與空白供解析使用。
-    public static string Width(string text) => text.Normalize(NormalizationForm.FormKC);
+    // 辨識模型的字表裡有罕用字（佔兩個 char）；逐字處理時會只拿到半個，Normalize 遇到半個字會丟例外。
+    public static string Width(string text) => text.Any(char.IsSurrogate) ? text : text.Normalize(NormalizationForm.FormKC);
 
     // 比較用的鍵：只留文字與數字，小寫。
     public static string Key(string text)

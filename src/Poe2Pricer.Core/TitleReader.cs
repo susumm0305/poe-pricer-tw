@@ -224,7 +224,11 @@ public sealed class TitleReader
             var near = candidates.Select(c => (Item: c, Name: PoeTw.Core.Names.ZhText.Key(GameNames.In(language, c.NameEn))))
                 .Select(c => (c.Item, c.Name, Distance: read.Select(k => PoeTw.Core.Names.ZhText.Distance(k, c.Name)).DefaultIfEmpty(99).Min()))
                 .Where(c => c.Distance == 0 || c.Distance == 1 && c.Name.Length >= 5).OrderBy(c => c.Distance).Take(2).ToArray();
-            return near.Length == 0 || near.Length == 2 && near[0].Distance == near[1].Distance ? null : (near[0].Item, near[0].Distance);
+            if (near.Length > 0 && (near.Length == 1 || near[0].Distance != near[1].Distance))
+                return (near[0].Item, near[0].Distance);
+            // With Alt held, or by the game's own option, the title is English in this client too.
+            lines = lines.Where(l => !PoeTw.Core.Names.ZhText.Chinese(l)).ToArray();
+            language = GameLanguage.English;
         }
         var keys = lines.Select(Key).Where(k => k.Length >= Tune.MinimumKeyLength).ToArray();
         if (keys.Length == 0)

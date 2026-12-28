@@ -84,7 +84,8 @@ public static class GroundValuer
     {
         bool divine = price.Divine >= 1;
         decimal value = divine ? price.Divine : price.Low;
-        string number = value.ToString(value >= 100 ? "0" : value >= 10 ? "0.#" : divine ? "0.0#" : "0.#", CultureInfo.InvariantCulture);
+        // 四捨五入後會變成 0 的寫成「<0.1」：不是沒有價值。
+        string number = value is > 0 and < .05m ? "<0.1" : value.ToString(value >= 100 ? "0" : value >= 10 ? "0.#" : divine ? "0.0#" : "0.#", CultureInfo.InvariantCulture);
         return (price.AtLeast ? "≥" : price.Quote!.Listings < MarketBook.ThinBelow ? "~" : "")
             + number + (divine ? " div" : " " + book.LowUnit) + (now - price.Quote!.At > options.Stale ? " (舊)" : "");
     }

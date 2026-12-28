@@ -74,6 +74,32 @@ public class GroundTests
                 Assert.True(placed[i].Intersect(placed[j]) is var o && o.Width * o.Height <= 3 * 80);
     }
 
+    // 左右都被標籤夾住的：放到附近的空地，不蓋住任何標籤或其他價格牌。
+    [Fact]
+    public void ALabelWithoutRoomBesideItGetsATagNearby()
+    {
+        var labels = Enumerable.Range(0, 5).SelectMany(row => Enumerable.Range(0, 3).Select(col => new Rect(400 + col * 210, 300 + row * 34, 206, 32))).ToArray();
+        var places = TagLayout.Place(labels.Select(l => (l, new Size(80, 32))).ToArray(), labels, new Size(1280, 720));
+        var taken = new List<Rect>([.. labels, .. places.OfType<Rect>()]);
+        var blocked = labels.Zip(places).Where(p => p.Second is null).Select(p => p.First).ToArray();
+        Assert.NotEmpty(blocked);
+        foreach (var label in blocked)
+        {
+            var others = taken.ToArray();
+            var spot = Assert.NotNull(TagLayout.Near(label, new Size(200, 32), taken, new Size(1280, 720)));
+            Assert.All(others, t => Assert.True(spot.Intersect(t) is var o && o.Width * o.Height <= 3 * 200));
+        }
+    }
+
+    // 辨識模型會輸出罕用字（兩個 char 的字）；曾使整次讀取中斷。
+    [Fact]
+    public void ARareCharacterDoesNotEndTheReading()
+    {
+        foreach (var c in "神𠀀石")
+            Assert.Equal(1, ZhText.Width(c.ToString()).Length);
+        Assert.NotNull(ZhText.Key("神聖石𠀀"));
+    }
+
     // A7：有市場價格的兌換類物品都能由繁中名稱對應回同一個英文名稱；同名多物是遊戲本身的歧義，逐項列出。
     [Theory]
     [InlineData("poe1", "poe1")]
@@ -88,6 +114,8 @@ public class GroundTests
         Assert.Empty(missing.Except(Known));
         var twins = priced.Except(missing).Where(n => byEnglish[n].All(i => index.Exact(ZhText.Key(i.Chinese)).Select(e => e.English).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)).ToArray();
         Assert.True(twins.Length <= 20, string.Join(", ", twins));
+        // 按住 Alt（快速鍵 Alt+F）時，繁中客戶端的物品名稱是英文。
+        Assert.Empty(priced.Except(missing).Where(n => index.Exact(ZhText.Key(n)).Select(e => e.English).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1));
     }
 
     // 名稱資料裡沒有的市場名稱：POE1 的瓦爾＋變異寶石組合（poe.ninja 自訂的寫法）。

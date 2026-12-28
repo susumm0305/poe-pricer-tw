@@ -36,7 +36,8 @@ public record Price(decimal Divine, decimal ExaltedPerDivine, int? Listings, str
         {
             "div" => Divine.ToString("0.00", CultureInfo.InvariantCulture) + " div",
             "chaos" => Chaos.ToString("0.##", CultureInfo.InvariantCulture) + " chaos",
-            _ => Exalted.ToString("0.#", CultureInfo.InvariantCulture) + " ex",
+            // Not "0 ex": it is worth something.
+            _ => (Exalted is > 0 and < .05m ? "<0.1" : Exalted.ToString("0.#", CultureInfo.InvariantCulture)) + " ex",
         };
 }
 
@@ -104,6 +105,9 @@ public sealed class PriceBook(string league)
     {
         // Chinese: names are short, so one wrong character is allowed from five on, and only when a
         // single priced item is that close.
+        // Names can be English there too, with Alt held or by the game's own option: read as such.
+        if (language == GameLanguage.Chinese && !PoeTw.Core.Names.ZhText.Chinese(text))
+            language = GameLanguage.English;
         if (language == GameLanguage.Chinese)
         {
             string wanted = PoeTw.Core.Names.ZhText.Key(text);
@@ -205,6 +209,28 @@ public sealed class PriceBook(string league)
                 // A divine is one divine: from a rounded rate it came out a little below and was
                 // written as "37.4 ex" in a league reckoned in exalted.
                 byName.TryAdd(name, new(id == "divine" ? 1 : value.GetValue<decimal>() * toDivine, exPerDiv, null, category));
+        }
+    }
+
+    // The game's own trades of the last hours in place of poe.ninja's estimate, and the items it
+    // does not list (MarketBook.Use holds the same rule for the ground labels).
+    public void Use(PoeTw.Core.Market.ExchangeTrades trades)
+    {
+        if (trades.LowPerDivine <= 0)
+            return;
+        ExaltedPerDivine = trades.LowPerDivine;
+        if (trades.ChaosPerDivine > 0)
+            ChaosPerDivine = trades.ChaosPerDivine;
+        currencyRate = true;
+        foreach (var t in trades.Items)
+        {
+            bool few = t.Units < PoeTw.Core.Market.ExchangeTrades.Few;
+            if (few && byName.ContainsKey(t.Name))
+                continue;
+            byName[t.Name] = new(t.Divine, ExaltedPerDivine, few ? 1 : null, byName.GetValueOrDefault(t.Name)?.Category ?? "Currency");
+            // poe.ninja's image server has the art of new items before their prices are listed.
+            if (t.Art.Length > 0 && Game == GameId.Poe2)
+                images.TryAdd(t.Name, ($"https://assets.poe.ninja/poe2/items/stackablecurrency/{t.Art}.webp", "Currency"));
         }
     }
 

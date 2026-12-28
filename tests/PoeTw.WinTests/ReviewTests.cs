@@ -136,6 +136,67 @@ public sealed class ReviewTests
         Assert.False(Within(500));
     }
 
+    // poe.ninja 的物品圖示（2026-12 起為 assets.poe.ninja 的 WebP）：倉庫的自由格靠它辨認。
+    private sealed class Art(Func<string, byte[]?> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            Task.FromResult(answer(request.RequestUri!.ToString()) is { } body ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) } : new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task ItemArtIsReadAsPngAndAsWebP()
+    {
+        using var picture = new Mat(48, 48, MatType.CV_8UC4, new Scalar(10, 200, 30, 0));
+        Cv2.Circle(picture, new OpenCvSharp.Point(24, 24), 15, new Scalar(20, 40, 220, 255), -1);
+        Cv2.ImEncode(".webp", picture, out var webp, new ImageEncodingParam(ImwriteFlags.WebPQuality, 101));
+        Cv2.ImEncode(".png", picture, out var png);
+        using var icons = new IconStore(Directory.CreateTempSubdirectory("poe-tw-").FullName, handler: new Art(url => url switch
+        {
+            "https://assets.poe.ninja/poe2/items/a.webp" => webp,
+            "https://web.poecdn.com/gen/image/b.png" => png,
+            "https://assets.poe.ninja/poe2/items/cut.webp" => webp[..^9],
+            _ => webp,
+        }));
+        await icons.EnsureAsync([("A", "https://assets.poe.ninja/poe2/items/a.webp"), ("B", "/gen/image/b.png"), ("Cut", "https://assets.poe.ninja/poe2/items/cut.webp"), ("Elsewhere", "https://example.com/x.webp")]);
+        foreach (var name in new[] { "A", "B" })
+        {
+            Assert.True(icons.Has(name), name);
+            var m = icons.Get(name)!;
+            Assert.Equal((48, 48, MatType.CV_8UC4), (m.Width, m.Height, m.Type()));
+            Assert.Equal((255, 0), (m.At<Vec4b>(24, 24).Item3, m.At<Vec4b>(1, 1).Item3));
+            Assert.True(m.At<Vec4b>(24, 24).Item2 > 200);
+        }
+        Assert.Null(icons.Get("Cut"));
+        Assert.False(icons.Has("Elsewhere"));
+    }
+
+    // 官方成交紀錄：只問已經結束的小時，每小時只問一次；拿不到就沒有，不影響其他價格來源。
+    [Fact]
+    public async Task EachHourOfTradesIsAskedForOnce()
+    {
+        var before = TradesClient.Names;
+        TradesClient.Names = _ => new Dictionary<string, (string, string)> { ["Currency/CurrencyModValues"] = ("Divine Orb", ""), ["Currency/CurrencyAddModToRare"] = ("Exalted Orb", "") };
+        try
+        {
+            var asked = new List<string>();
+            bool works = true;
+            byte[] body = System.Text.Encoding.UTF8.GetBytes("""{"markets":[{"league":"L","market_pair":["Metadata/Items/Currency/CurrencyModValues","Metadata/Items/Currency/CurrencyAddModToRare"],"volume_traded":{"Metadata/Items/Currency/CurrencyModValues":10,"Metadata/Items/Currency/CurrencyAddModToRare":3450}}]}""");
+            using var client = new TradesClient(GameId.Poe2, new Art(url => { asked.Add(url); return works ? body : null; }), TimeSpan.Zero);
+            var now = DateTimeOffset.FromUnixTimeSeconds(1798466400 + 600);
+            Assert.Equal(345, (await client.TradesAsync("L", now, TestContext.Current.CancellationToken))!.LowPerDivine);
+            Assert.All(asked, url => Assert.True(long.Parse(url.Split('/')[^1]) < 1798466400 && url.Contains("/poe2/")));
+            int first = asked.Count;
+            await client.TradesAsync("L", now.AddMinutes(5), TestContext.Current.CancellationToken);
+            Assert.Equal(first, asked.Count);
+            works = false;
+            Assert.Null(await client.TradesAsync("Other", now, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            TradesClient.Names = before;
+        }
+    }
+
     private sealed class Ninja : HttpMessageHandler
     {
         public string[] Leagues = ["Old", "Standard"];

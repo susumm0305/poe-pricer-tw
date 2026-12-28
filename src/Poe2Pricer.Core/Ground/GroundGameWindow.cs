@@ -36,6 +36,9 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
     // 有面板開著時不標地面（GameWindows.Standard 設定）。
     public IReadOnlyList<IGameWindow> Panels { get; set; } = [];
 
+    // 上一次讀取沒有認出任何物品時：讀到幾行文字、當成哪一款遊戲與語言（狀態列用）。
+    public (int Lines, GameId Game, string Language)? Nothing { get; private set; }
+
     // 滑鼠指向的物品查價完成（診斷紀錄用）。
     public event Action<TooltipPrice>? Hovered;
 
@@ -66,6 +69,7 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
         lock (gate)
         {
             Use(frame, context.Settings);
+            Nothing = null;
             if (Reader(frame.Game, frame.Language) is not { } reader)
                 return Task.FromResult<IOpenWindow?>(null);
             if (context.Settings.AutomaticReading && !context.Observe)
@@ -76,7 +80,13 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
             var scan = reader.Read(frame.Image, Session.DetectHeight);
             var hover = context.Settings.HoverPrices ? Hover(scan, reader, frame) : null;
             bool any = hover is not null || context.Settings.GroundPrices && scan.Texts.Any(t => t.Item is not null);
-            return Task.FromResult<IOpenWindow?>(any ? new Open(this, scan, hover, []) : null);
+            if (any)
+                return Task.FromResult<IOpenWindow?>(new Open(this, scan, hover, []));
+            // 什麼都沒認出來也要交給診斷紀錄：這正是最需要查原因的畫面。
+            Nothing = (scan.Texts.Count, frame.Game, frame.Language);
+            if (!context.Observe)
+                Session.Priced(scan, null, frame.Image);
+            return Task.FromResult<IOpenWindow?>(null);
         }
     }
 
@@ -145,6 +155,15 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
                     (priced, around) = (Tracked, [.. Owner.Session.Around, .. Tracked.Select(t => t.Box)]);
             var tags = market is null ? [] : priced.Select(p => Tag(context.Settings, GroundValuer.Text(p.Price, market, options, now), new Box(p.Box.X, p.Box.Y, p.Box.Width, p.Box.Height), p.Price.Divine)).ToArray();
             var places = TagLayout.Place([.. tags.Select((t, i) => (priced[i].Box, new Size(t.Bounds.Width, t.Bounds.Height)))], around, frame.Image.Size());
+            // 夾在別的標籤中間、左右都沒有位置的：連同名稱放到最近的空地，貴的先放。
+            var taken = new List<Rect>([.. around, .. places.OfType<Rect>()]);
+            foreach (int i in Enumerable.Range(0, tags.Length).Where(i => places[i] is null).OrderByDescending(i => priced[i].Price.Low))
+            {
+                var item = priced[i].Price.Label.Item!;
+                string name = (item.Count > 1 ? $"{item.Count}x " : "") + item.Name.Shown + (item.Level is { } level ? $" {level}" : "");
+                tags[i] = Tag(context.Settings, $"{name}  {tags[i].Text}", tags[i].Bounds, priced[i].Price.Divine);
+                places[i] = TagLayout.Near(priced[i].Box, new Size(tags[i].Bounds.Width, tags[i].Bounds.Height), taken, frame.Image.Size());
+            }
             var labels = tags.Zip(places).Where(p => p.Second is not null).Select(p => p.First with { Bounds = new Box(p.Second!.Value.X, p.Second.Value.Y, p.Second.Value.Width, p.Second.Value.Height) }).ToArray();
             return new Picture(this, labels, null, Texts.Get("GroundShown", labels.Length), $"ground: {labels.Length} prices",
                 new { Ground = priced.Select(p => new { p.Price.Label.Text, Name = p.Price.Label.Item!.Name.English, p.Price.Label.Item.Count, p.Price.Low, p.Price.Divine }) });

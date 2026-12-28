@@ -148,6 +148,7 @@ public static class Program
         // The official names of both games: shipped with the program, updated apart from it.
         var names = new DataStore(Path.Combine(AppContext.BaseDirectory, "data", "tw"), Path.Combine(Settings.Folder, "names"), FileLog.Write);
         GameNames.Use(names.Load(GameId.Poe2));
+        TradesClient.Names = game => names.Load(game).Ids;
         using var readers = new GroundReaders(OcrModels.Folder, names);
         var ui =Path.Combine(AppContext.BaseDirectory, "data", "ui");
         var rumourShapes = RumourShapes.Load(Path.Combine(Settings.Folder, "rumour-lines.json"));
@@ -617,6 +618,10 @@ public static class Program
                 {
                     Done(Texts.Get("Ready", Texts.Count("Prices", t.Result.Count), t.Result.League));
                     _ = app.Dispatcher.BeginInvoke(LoadLeagues);
+                    // The art the free stash slots are told by: before the first look at a stash
+                    // tab, since by key press there is no second look that would find it there.
+                    if (screen.Game == GameId.Poe2 && savedSettings.AutoStash)
+                        _ = Task.Run(() => pipeline.Icons.EnsureAsync(t.Result.Images.Select(p => (p.Key, p.Value.Path)))).ContinueWith(f => f.Exception, TaskContinuationOptions.OnlyOnFaulted);
                 }
             });
         prices.Failed += e =>

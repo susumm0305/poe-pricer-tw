@@ -516,6 +516,15 @@ public static class Tuning
         public const int MinimumTilePixels = 30;
         public const double Blur = 2;
 
+        // StashTabReader.LocateByFrames: a slot fits when the ring of FrameRing px on either side
+        // of its edge correlates by more than FrameFits; the tab is there when FrameShare of its
+        // slots do. FramesNeeded: fewer slots say nothing.
+        public const int FrameRing = 7;
+        public const double FrameBlur = 6;
+        public const double FrameFits = .5;
+        public const double FrameShare = .4;
+        public const int FramesNeeded = 10;
+
         // Slots are left out of the tab template with this margin around them. Chosen.
         public const int SlotMaskMargin = 12;
 
@@ -613,6 +622,13 @@ public static class Tuning
         public const double RejectBelow = .25;
         public const double AcceptScore = .50;
         public const double AcceptLead = .20;
+
+        // A very good fit needs less of a lead: two bloodvials differ in their stoppers only
+        // (.76 with a lead of .15, .80 with .19). Measured on 69 named slots of two pictures with
+        // the right art taken away: what then came first led by at most .11 from a score of .50
+        // on, and by nothing from .70 on.
+        public const double SureScore = .75;
+        public const double SureLead = .14;
 
         // Art sizes as share of the slot (best of them), ±Shift px; Size is the main size.
         // Score = correlation − ColourWeight × mean colour difference. Chosen.
@@ -1173,6 +1189,8 @@ public static class Tuning
         // prices of a panel stand at most (the ground's: Settings.ManualSeconds). Not long: a
         // panel scrolled or closed in a way PlayerInput does not see keeps the old prices.
         public static readonly TimeSpan SettledEvery = TimeSpan.FromMilliseconds(50);
+        // A line over the game that says why nothing is shown (OverlayEngine.Notice).
+        public static readonly TimeSpan NoticeStands = TimeSpan.FromSeconds(3);
         public static readonly TimeSpan PanelStands = TimeSpan.FromSeconds(20);
         public static readonly TimeSpan FollowEvery = TimeSpan.FromSeconds(1);
 

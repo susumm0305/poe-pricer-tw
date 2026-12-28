@@ -43,7 +43,8 @@ public sealed class StashTabReader
 
     // Tiles: background only (slots masked); Full: the whole area incl. slot frames, which tells
     // sub-tabs with the same background apart (Socketable) when their buttons are covered.
-    private sealed record Tab(TabSpec Spec, Tile[] Tiles, Tile[] Full);
+    // Frames: the frame of every slot that is always drawn, at full size.
+    private sealed record Tab(TabSpec Spec, Tile[] Tiles, Tile[] Full, Tile[] Frames);
 
     private readonly Layout layout;
     private readonly Tab[] tabs;
@@ -109,7 +110,7 @@ public sealed class StashTabReader
                 var template = HighPass(full);
                 using var mask = new Mat();
                 Cv2.Resize(fullMask, mask, new Size(width, height), 0, 0, InterpolationFlags.Nearest);
-                return new Tab(spec, Tiles(template, (x, y) => mask.At<byte>(y, x) != 0), Tiles(template, (_, _) => true));
+                return new Tab(spec, Tiles(template, (x, y) => mask.At<byte>(y, x) != 0), Tiles(template, (_, _) => true), Frames(full, spec, a));
             })
             .ToArray();
         // The tab's bare ground (the frames between two tabs, IsBlank), one per UI: the
@@ -237,12 +238,87 @@ public sealed class StashTabReader
                 best = new(tab.Spec.Kind, mode, dx, dy, rank);
             }
         }
+        return best ?? LocateByFrames(bgr, kind);
+    }
+
+    // The player can give the stash another look (a cosmetic): the background between the slots
+    // is then no art the program knows, but every slot stands where it always does. So the tab
+    // whose slot frames are found at their places, each compared on its own: a tooltip hides
+    // some of them. Measured on a decorated Orbs tab under a tooltip: 71 % of its slots fit,
+    // of every other tab none; a tab against another one's template at most 28 % (the two rune
+    // sub-tabs, which share a row).
+    private StashTabWindow? LocateByFrames(Mat bgr, string? kind)
+    {
+        StashTabWindow? best = null;
+        var a = layout.TemplateArea;
+        foreach (var (mode, dx, dy) in Placements(bgr.Width))
+        {
+            var area = new Rect(a.X + dx, a.Y + dy, a.Width, a.Height);
+            if (area.Right > bgr.Width || area.Bottom > bgr.Height)
+                continue;
+            using var roi = new Mat(bgr, area);
+            using var gray = new Mat();
+            Cv2.CvtColor(roi, gray, ColorConversionCodes.BGR2GRAY);
+            var image = Fine(gray);
+            foreach (var tab in tabs)
+            {
+                if (kind is not null && tab.Spec.Kind != kind || tab.Frames.Length < Tune.FramesNeeded)
+                    continue;
+                double share = Correlations(image, tab.Frames).Count(c => c > Tune.FrameFits) / (double)tab.Frames.Length;
+                if (share >= Tune.FrameShare && share > (best?.AnchorScore ?? 0))
+                    best = new(tab.Spec.Kind, mode, dx, dy, share);
+            }
+        }
         return best;
+    }
+
+    // The template's pixels on the frame of each slot: a ring around the slot's edge.
+    private static Tile[] Frames(Mat template, TabSpec spec, Region area)
+    {
+        var image = Fine(template);
+        var frames = new List<Tile>();
+        foreach (var s in spec.Slots.Where(s => !s.HiddenEmpty))
+        {
+            int x = (int)Math.Round(s.X - s.W / 2.0) - area.X, y = (int)Math.Round(s.Y - s.H / 2.0) - area.Y, m = Tune.FrameRing;
+            var outer = new Rect(x - m, y - m, s.W + 2 * m, s.H + 2 * m);
+            var inner = new Rect(x + m, y + m, s.W - 2 * m, s.H - 2 * m);
+            // Cut by the template's edge (the Orbs tab's first row): no whole frame there.
+            if (outer.X < 0 || outer.Y < 0 || outer.Right > template.Width || outer.Bottom > template.Height)
+                continue;
+            var pixels = new List<int>();
+            for (int py = outer.Y; py < outer.Bottom; py++)
+                for (int px = outer.X; px < outer.Right; px++)
+                    if (!inner.Contains(px, py))
+                        pixels.Add(py * template.Width + px);
+            var values = pixels.Select(i => image[i]).ToArray();
+            Normalise(values);
+            frames.Add(new(pixels.ToArray(), values));
+        }
+        return [.. frames];
+    }
+
+    // Full size, minus a blurred copy.
+    private static float[] Fine(Mat gray)
+    {
+        using var f = new Mat();
+        gray.ConvertTo(f, MatType.CV_32FC1);
+        using var blurred = new Mat();
+        Cv2.GaussianBlur(f, blurred, new Size(0, 0), Tune.FrameBlur);
+        Cv2.Subtract(f, blurred, f);
+        f.GetArray(out float[] values);
+        return values;
     }
 
     // Mean of the best share of the tile correlations (Tune.BestTiles; all of them for the
     // bare ground).
     private static double Score(float[] image, Tile[] tiles, double share = Tune.BestTiles)
+    {
+        var scores = Correlations(image, tiles);
+        Array.Sort(scores);
+        return scores.Skip(scores.Length - (int)Math.Ceiling(scores.Length * share)).Average();
+    }
+
+    private static double[] Correlations(float[] image, Tile[] tiles)
     {
         var scores = new double[tiles.Length];
         for (int i = 0; i < tiles.Length; i++)
@@ -261,8 +337,7 @@ public sealed class StashTabReader
             }
             scores[i] = norm > 0 ? dot / Math.Sqrt(norm) : 0;
         }
-        Array.Sort(scores);
-        return scores.Skip(scores.Length - (int)Math.Ceiling(scores.Length * share)).Average();
+        return scores;
     }
 
     private static void Normalise(float[] v)

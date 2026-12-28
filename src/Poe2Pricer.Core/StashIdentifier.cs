@@ -172,10 +172,12 @@ public sealed class StashIdentifier
         if (pre.Length == 0)
             return (null, "no icons");
         double lead = pre[0].Score - (pre.Length > 1 ? pre[1].Score : 0);
-        return pre[0].Score >= AcceptScore && lead >= AcceptLead
+        return Accepted(pre[0].Score, lead)
             ? (pre[0].Name, Invariant($"icon {pre[0].Score:0.00}, margin {lead:0.00}"))
             : (null, Invariant($"uncertain: {pre[0].Name} {pre[0].Score:0.00}, margin {lead:0.00}"));
     }
+
+    internal bool Accepted(double score, double lead) => score >= AcceptScore && lead >= AcceptLead || score >= Tune.SureScore && lead >= Tune.SureLead;
 
     private static int Size(StashSlot slot, double f) => (int)(Math.Min(slot.Bounds.Width, slot.Bounds.Height) * f);
 
