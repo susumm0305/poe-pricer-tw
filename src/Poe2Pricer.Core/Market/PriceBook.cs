@@ -211,6 +211,28 @@ public sealed class PriceBook(string league)
         }
     }
 
+    // The game's own trades of the last hours in place of poe.ninja's estimate, and the items it
+    // does not list (MarketBook.Use holds the same rule for the ground labels).
+    public void Use(PoeTw.Core.Market.ExchangeTrades trades)
+    {
+        if (trades.LowPerDivine <= 0)
+            return;
+        ExaltedPerDivine = trades.LowPerDivine;
+        if (trades.ChaosPerDivine > 0)
+            ChaosPerDivine = trades.ChaosPerDivine;
+        currencyRate = true;
+        foreach (var t in trades.Items)
+        {
+            bool few = t.Units < PoeTw.Core.Market.ExchangeTrades.Few;
+            if (few && byName.ContainsKey(t.Name))
+                continue;
+            byName[t.Name] = new(t.Divine, ExaltedPerDivine, few ? 1 : null, byName.GetValueOrDefault(t.Name)?.Category ?? "Currency");
+            // poe.ninja's image server has the art of new items before their prices are listed.
+            if (t.Art.Length > 0 && Game == GameId.Poe2)
+                images.TryAdd(t.Name, ($"https://assets.poe.ninja/poe2/items/stackablecurrency/{t.Art}.webp", "Currency"));
+        }
+    }
+
     // Runemastered and Runeforged variants share name and art with the plain unique but do
     // not come from rituals; corrupted ones neither. Of the remaining
     // variants the one with the most offers counts.

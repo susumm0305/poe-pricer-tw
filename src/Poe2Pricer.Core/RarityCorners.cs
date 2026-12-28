@@ -35,17 +35,37 @@ public sealed class RarityCorners
     // omen of a shape group ("!"), an ornament hidden by the item's own picture, by the
     // controller's cursor or dimmed away. There the rule does nothing, and the reading is
     // what it was before there was this rule.
-    public Recognition Unmask(Mat bgr, Recognition recognition) =>
-        recognition with
+    // A unique the catalogue does not know (new with a league) is read cell by cell. Its cells
+    // without a corner are told by the two that have one: from the top left ornament to the
+    // bottom right one it is one item (a new two-handed sword, 28.12.2026: the cell at its
+    // lower left passed for an idol of 2.2 ex).
+    public Recognition Unmask(Mat bgr, Recognition recognition)
+    {
+        var small = recognition.Items.Where(i => i is { Columns: 1, Rows: 1 }).ToArray();
+        var first = small.Where(i => TopLeft(bgr, i.Bounds) >= Tune.Minimum).ToArray();
+        var last = small.Where(i => BottomRight(bgr, i.Bounds) >= Tune.Minimum).ToArray();
+        var parts = new HashSet<(int Column, int Row)>();
+        foreach (var from in first)
+            foreach (var to in last)
+            {
+                int columns = to.Column - from.Column + 1, rows = to.Row - from.Row + 1;
+                if (columns is < 1 or > 2 || rows is < 1 or > 4 || columns * rows < 2)
+                    continue;
+                var cells = small.Where(i => i.Column >= from.Column && i.Column <= to.Column && i.Row >= from.Row && i.Row <= to.Row).ToArray();
+                if (cells.Length == columns * rows && cells.Any(i => i.Uncertain))
+                    parts.UnionWith(cells.Select(i => (i.Column, i.Row)));
+            }
+        return recognition with
         {
             Items = recognition
                 .Items.Select(item =>
-                    item is { Columns: 1, Rows: 1, Uncertain: false, CatalogId: { } id } && currency.Contains(id) && At(bgr, item.Bounds)
+                    item is { Columns: 1, Rows: 1, Uncertain: false, CatalogId: { } id } && (parts.Contains((item.Column, item.Row)) || currency.Contains(id) && At(bgr, item.Bounds))
                         ? item with { Uncertain = true }
                         : item
                 )
                 .ToArray(),
         };
+    }
 
     // The picture in grey at the size the game draws it, cut to what is not see-through.
     private static Piece Load(string uiDirectory, string file)

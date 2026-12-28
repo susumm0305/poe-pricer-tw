@@ -66,6 +66,7 @@ public sealed class NinjaClient : IDisposable
         this.cacheDirectory =
             cacheDirectory
             ?? Path.Combine(Settings.Folder, "ninja", game.Code());
+        trades = new TradesClient(game, handler, spacing);
         client = new HttpClient(handler ?? Connecting.Handler()) { BaseAddress = new Uri("https://poe.ninja"), Timeout = Tuning.Control.RequestTimeout, MaxResponseContentBufferSize = Tuning.Control.ResponseLimit };
         client.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
     }
@@ -104,6 +105,11 @@ public sealed class NinjaClient : IDisposable
         // Every category empty: poe.ninja lists the league but has no prices for it.
         if (book.Count == 0)
             throw Texts.Failure(m => new InvalidDataException(m), "NinjaNoPrices", league);
+        if (await trades.TradesAsync(league, DateTimeOffset.UtcNow, token) is { } traded)
+        {
+            market.Use(traded);
+            book.Use(traded);
+        }
         return book;
     }
 
@@ -227,5 +233,13 @@ public sealed class NinjaClient : IDisposable
         }
     }
 
-    public void Dispose() => client.Dispose();
+    // What is traded on the game's own exchange is priced from its record, the rest (uniques,
+    // items hardly traded) from poe.ninja.
+    private readonly TradesClient trades;
+
+    public void Dispose()
+    {
+        client.Dispose();
+        trades.Dispose();
+    }
 }

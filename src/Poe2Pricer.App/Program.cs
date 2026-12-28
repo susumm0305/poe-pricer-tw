@@ -148,6 +148,7 @@ public static class Program
         // The official names of both games: shipped with the program, updated apart from it.
         var names = new DataStore(Path.Combine(AppContext.BaseDirectory, "data", "tw"), Path.Combine(Settings.Folder, "names"), FileLog.Write);
         GameNames.Use(names.Load(GameId.Poe2));
+        TradesClient.Names = game => names.Load(game).Ids;
         using var readers = new GroundReaders(OcrModels.Folder, names);
         var ui =Path.Combine(AppContext.BaseDirectory, "data", "ui");
         var rumourShapes = RumourShapes.Load(Path.Combine(Settings.Folder, "rumour-lines.json"));

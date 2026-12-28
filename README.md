@@ -1,6 +1,6 @@
 # POE 繁中查價（poe-pricer-tw）
 
-Path of Exile 1／2 **國際服繁體中文客戶端**的即時物價疊加工具。按一次快速鍵，讀取一次遊戲畫面，在地上的物品標籤、滑鼠指著的物品與遊戲面板旁顯示 poe.ninja 的市價。
+Path of Exile 1／2 **國際服繁體中文客戶端**的即時物價疊加工具。按一次快速鍵，讀取一次遊戲畫面，在地上的物品標籤、滑鼠指著的物品與遊戲面板旁顯示 官方通貨交易所成交紀錄與 poe.ninja 的市價。
 
 以 [saxe78/poe2pricer](https://github.com/saxe78/poe2pricer)（MIT）為基礎的修改版，POE2 面板功能來自原作者。這不是官方軟體，與 Grinding Gear Games 無關。
 

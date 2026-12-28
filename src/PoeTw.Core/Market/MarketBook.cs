@@ -92,6 +92,18 @@ public sealed class MarketBook(GameId game, string league)
         }
     }
 
+    // 以官方成交價取代 poe.ninja 的估計，並補上它沒有的物品。成交太少的只在沒有其他價格時採用，並標成「~」。
+    public void Use(ExchangeTrades trades)
+    {
+        if (trades.LowPerDivine <= 0)
+            return;
+        LowPerDivine = trades.LowPerDivine;
+        foreach (var t in trades.Items)
+            if (t.Units >= ExchangeTrades.Few || !exchange.ContainsKey(t.Name))
+                exchange[t.Name] = new(t.Name, t.Low, t.Divine, "Exchange", trades.At) { Listings = t.Units < ExchangeTrades.Few ? 1 : null };
+        Newest = Newest is null || trades.At > Newest ? trades.At : Newest;
+    }
+
     // 回應的主要貨幣一單位等於多少小單位、多少神聖石。
     private (decimal Low, decimal Divine) Rates(JsonNode body)
     {

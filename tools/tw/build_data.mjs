@@ -28,6 +28,9 @@ const STRINGS = ['GemOnGroundLevel', 'SupportGemOnGroundTier', 'ItemTierDisplay'
   'InfectedMap', 'UberInfectedMap', 'ShapedMap', 'MapKeyNameAndTierFormat', 'ItemPopupUnidentified', 'ItemPopupCorrupted', 'ItemRequirementsLabel', 'ItemPopupRequirements', 'Level', 'GraphicsTabQualitySuffix', 'ItemDisplayStringItemLevel', 'ItemDisplayStackSize', 'ItemDisplayStringRarity',
   'ItemDisplayStringClass', 'RitualRewardWindowTitle', 'RitualRewardWindowPoints', 'RitualRewardCurrencyName', 'RitualRewardWindowPrepayButton', 'RitualRewardWindowRerollConfirmationTitle', 'RemnantRecipieAutoDescription'];
 
+// 遊戲內通貨交易所買賣的物品種類：官方成交資料以物品代號（Id）標示，需要對照。
+const TRADED = /Currency|Stackable|SoulCore|Support Skill Gem|Omen|Key|MapFragment|Incubator|Breachstone|Logbook|DivinationCard|Fragment|Ember|Tattoo|Runegraft|Scarab|Artifact|Resonator|Tincture|Memory|Astrolabe|Wombgift/i;
+
 const UNUSED = /\[?(DNT|DO NOT USE|UNUSED|WIP)\b|^\s*$|^\.\.\.$/i;
 
 // 遊戲自己的更新伺服器告知目前版本（公開、不需登入）；回覆是 UTF-16 的 CDN 網址。
@@ -84,14 +87,15 @@ async function build(game) {
   const rules = GAMES[game], patch = await patchOf(game);
   console.log(`${game}: 版本 ${patch}`);
   const table = exportTables(game, patch, [
-    { name: 'BaseItemTypes', columns: ['Id', 'Name', rules.classColumn] },
+    { name: 'BaseItemTypes', columns: ['Id', 'Name', rules.classColumn, 'ItemVisualIdentity'] },
+    { name: 'ItemVisualIdentity', columns: ['Id', 'DDSFile'] },
     { name: 'ItemClasses', columns: ['Id', 'Name'] },
     { name: 'Words', columns: ['Wordlist', 'Text2'] },
     { name: 'ClientStrings', columns: ['Id', 'Text'] },
     { name: 'GemEffects', columns: ['Id', 'Name'] },
   ]);
   const base = table('BaseItemTypes'), classes = table('ItemClasses').en, words = table('Words'), strings = table('ClientStrings');
-  const items = new Map(), uniques = new Map(), untranslated = [];
+  const items = new Map(), uniques = new Map(), untranslated = [], ids = {}, looks = table('ItemVisualIdentity').en;
   base.en.forEach((e, i) => {
     const en = clean(e.Name), zh = clean(base.zh[i].Name);
     if (base.zh[i].Id !== e.Id) throw new Error(`${game}: 繁中與英文表格列序不一致`);
@@ -101,6 +105,9 @@ async function build(game) {
     if (en === zh && /[a-z]/i.test(en)) untranslated.push(en);
     const key = `${en}\t${zh}\t${cls}`;
     if (!items.has(key)) items.set(key, [en, zh, cls]);
+    // 代號 → [英文名稱, 圖檔名]（倉庫的自由格靠圖示辨認）。
+    if (TRADED.test(cls) && e.Id.startsWith('Metadata/Items/'))
+      ids[e.Id.slice('Metadata/Items/'.length)] = [en, (looks[e.ItemVisualIdentity]?.DDSFile ?? '').split('/').pop().replace(/\.dds$/i, '').toLowerCase()];
   });
   // 變異寶石（震盪之電弧）與原寶石共用基底，名稱在 GemEffects。
   const known = new Set([...items.values()].map(([en]) => en)), gems = table('GemEffects');
@@ -126,9 +133,11 @@ async function build(game) {
   if (untranslated.length > items.size * 0.1) throw new Error(`${game}: ${untranslated.length} 個名稱沒有譯文`);
   for (const [en, zh] of Object.entries(rules.sentinels))
     if (names.get(en) !== zh) throw new Error(`${game}: ${en} 應為 ${zh}，實際是 ${names.get(en)}`);
+  for (const id of ['Currency/CurrencyRerollRare', 'Currency/CurrencyModValues', 'Currency/CurrencyAddModToRare'])
+    if (!ids[id]) throw new Error(`${game}: 缺少通貨代號 ${id}`);
   if (!texts.GemOnGroundLevel || !texts.QualityItem) throw new Error(`${game}: 缺少標籤格式字串`);
 
-  const body = JSON.stringify({ format: FORMAT, game, patch, items: [...items.values()], uniques: [...uniques.values()], strings: texts })
+  const body = JSON.stringify({ format: FORMAT, game, patch, items: [...items.values()], uniques: [...uniques.values()], strings: texts, ids })
     .replace(/\],\[/g, '],\n[');
   const file = `names-${game}.json`;
   mkdirSync(out, { recursive: true });

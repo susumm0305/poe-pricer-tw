@@ -18,7 +18,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="Subtitle" xml:space="preserve">
-    <value>POE1／POE2 國際服繁體中文即時物價 · 價格來源 poe.ninja</value>
+    <value>POE1／POE2 國際服繁體中文即時物價 · 價格：官方交易所成交、poe.ninja</value>
   </data>
   <data name="TipClose" xml:space="preserve">
     <value>關閉</value>
@@ -829,7 +829,7 @@
 • 預設是「按鍵讀取」：你按一次快速鍵，它讀取一次遊戲視窗的畫面，辨識物品名稱並在旁邊顯示價格。「自動讀取」預設關閉，開啟前會另外說明。
 • 不替你按鍵、不點滑鼠、不撿物品、不自動交易。
 • 不讀寫遊戲記憶體、不注入程式、不攔截網路封包、不修改遊戲檔案。唯一讀取的遊戲檔案是設定檔（語言與介面大小）與 Client.txt（遊戲版本與所在區域）。
-• 不連線到遊戲伺服器，不需要帳號、密碼或 Cookie。只連線到 poe.ninja 與 poecdn（價格與圖示）、官方交易網站（換界石與碑牌查價）、社群傳聞表（gnejs.app 與公開的 Google 試算表）與 GitHub（更新）。
+• 不連線到遊戲伺服器，不需要帳號、密碼或 Cookie。只連線到 GGG 的公開成交資料（web.poecdn.com）與 poe.ninja（價格與圖示）、官方交易網站（換界石與碑牌查價）、社群傳聞表（gnejs.app 與公開的 Google 試算表）與 GitHub（更新）。
 • Grinding Gear Games 不核准任何第三方工具，並保留對任何帳號採取行動的權利。沒有人能保證零封號風險，請自行判斷並承擔風險。
 
 官方說法與出處請看：說明 →「第三方工具與官方規範」。</value>

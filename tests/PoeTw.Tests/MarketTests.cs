@@ -73,6 +73,39 @@ public class MarketTests
         Assert.Equal(NoPrice.Hidden, GroundValuer.Value(Label("Chaos Orb", "StackableCurrency", prefixes: ["QualityItem"]), book, All).Reason);
     }
 
+    // 官方通貨交易所的成交紀錄。每筆：物品、計價通貨、付出的通貨數、成交件數。
+    private const string Ex = "Currency/CurrencyAddModToRare", Div = "Currency/CurrencyModValues", Chaos = "Currency/CurrencyRerollRare";
+    private static ExchangeTrades.Hour Hour(string league, params (string Item, string Currency, long Paid, long Units)[] trades) =>
+        ExchangeTrades.Read(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"next_change_id\":1,\"markets\":[" + string.Join(",", trades.Select(t =>
+            $"{{\"league\":\"{league}\",\"market_pair\":[\"Metadata/Items/{t.Item}\",\"Metadata/Items/{t.Currency}\"],\"volume_traded\":{{\"Metadata/Items/{t.Item}\":{t.Units},\"Metadata/Items/{t.Currency}\":{t.Paid}}}}}")) + "]}")), "Now", At);
+    private static readonly Dictionary<string, (string, string)> Ids = new() { [Ex] = ("Exalted Orb", ""), [Div] = ("Divine Orb", ""), [Chaos] = ("Chaos Orb", ""), ["Gem"] = ("Uncut Skill Gem (Level 18)", ""), ["Iron"] = ("Sovereign Iron", "perfectcrimsoniron"), ["Rare"] = ("Orb of Annulment", ""), ["New"] = ("Mark of Silas", "") };
+
+    [Fact] // 顯示成哪個單位，就用那個市場的成交價；一兩筆離譜的神聖石成交不會影響
+    public void TradesArePricedInTheMarketOfTheUnitShown()
+    {
+        var trades = new ExchangeTrades(GameId.Poe2, [Hour("Now", (Div, Ex, 350000, 1000), (Chaos, Ex, 1880, 100), (Chaos, Div, 50, 1000), ("Gem", Ex, 140, 1000), ("Gem", Div, 2, 74), ("Iron", Div, 67, 10), ("Rare", Ex, 900, 3), ("New", Ex, 5, 2)), ], Ids);
+        Assert.Equal(350, trades.LowPerDivine);
+        decimal Low(string name) => trades.Items.Single(t => t.Name == name).Low;
+        Assert.Equal(18.8m, Low("Chaos Orb"));
+        Assert.Equal(.14m, Low("Uncut Skill Gem (Level 18)"));
+        Assert.Equal(6.7m, trades.Items.Single(t => t.Name == "Sovereign Iron").Divine);
+        // 取代 poe.ninja 的估計；成交太少的保留原價，沒有其他來源才採用並標「~」。
+        var book = new MarketBook(GameId.Poe2, "Now");
+        book.Add(new("Currency", MarketKind.Exchange), JsonNode.Parse("""{"core":{"primary":"exalted","rates":{"divine":0.0025}},"items":[{"id":"c","name":"Chaos Orb"},{"id":"r","name":"Orb of Annulment"}],"lines":[{"id":"c","primaryValue":17},{"id":"r","primaryValue":140}]}""")!, At);
+        book.Use(trades);
+        Assert.Equal((18.8m, 140m, 2345m), (book.Exchange("Chaos Orb")!.Low, book.Exchange("Orb of Annulment")!.Low, book.Exchange("Sovereign Iron")!.Low));
+        Assert.StartsWith("~", GroundValuer.Text(GroundValuer.Value(Label("Mark of Silas", "StackableCurrency"), book, All), book, All, At));
+    }
+
+    [Fact] // 別的聯盟的成交不算；沒有神聖石匯率時整份不採用
+    public void TradesOfAnotherLeagueAreLeftOut()
+    {
+        Assert.Equal(0, Hour("Old", (Div, Ex, 350000, 1000)).Count);
+        var trades = new ExchangeTrades(GameId.Poe2, [Hour("Now", ("Gem", Ex, 140, 1000))], Ids);
+        Assert.Equal((0m, 0), (trades.LowPerDivine, trades.Items.Count));
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => ExchangeTrades.Read(new MemoryStream("[]"u8.ToArray()), "Now", At));
+    }
+
     private static ItemTooltip Hovered(string english, string cls, bool unique = false, string? under = null, string[]? prefixes = null, int? level = null, int quality = 0, bool corrupted = false) =>
         new(Label(english, cls, unique: unique, under: under, prefixes: prefixes), 1, level, quality, corrupted, false);
 

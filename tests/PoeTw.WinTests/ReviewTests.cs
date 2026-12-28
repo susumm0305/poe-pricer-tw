@@ -170,6 +170,33 @@ public sealed class ReviewTests
         Assert.False(icons.Has("Elsewhere"));
     }
 
+    // 官方成交紀錄：只問已經結束的小時，每小時只問一次；拿不到就沒有，不影響其他價格來源。
+    [Fact]
+    public async Task EachHourOfTradesIsAskedForOnce()
+    {
+        var before = TradesClient.Names;
+        TradesClient.Names = _ => new Dictionary<string, (string, string)> { ["Currency/CurrencyModValues"] = ("Divine Orb", ""), ["Currency/CurrencyAddModToRare"] = ("Exalted Orb", "") };
+        try
+        {
+            var asked = new List<string>();
+            bool works = true;
+            byte[] body = System.Text.Encoding.UTF8.GetBytes("""{"markets":[{"league":"L","market_pair":["Metadata/Items/Currency/CurrencyModValues","Metadata/Items/Currency/CurrencyAddModToRare"],"volume_traded":{"Metadata/Items/Currency/CurrencyModValues":10,"Metadata/Items/Currency/CurrencyAddModToRare":3450}}]}""");
+            using var client = new TradesClient(GameId.Poe2, new Art(url => { asked.Add(url); return works ? body : null; }), TimeSpan.Zero);
+            var now = DateTimeOffset.FromUnixTimeSeconds(1798466400 + 600);
+            Assert.Equal(345, (await client.TradesAsync("L", now, TestContext.Current.CancellationToken))!.LowPerDivine);
+            Assert.All(asked, url => Assert.True(long.Parse(url.Split('/')[^1]) < 1798466400 && url.Contains("/poe2/")));
+            int first = asked.Count;
+            await client.TradesAsync("L", now.AddMinutes(5), TestContext.Current.CancellationToken);
+            Assert.Equal(first, asked.Count);
+            works = false;
+            Assert.Null(await client.TradesAsync("Other", now, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            TradesClient.Names = before;
+        }
+    }
+
     private sealed class Ninja : HttpMessageHandler
     {
         public string[] Leagues = ["Old", "Standard"];

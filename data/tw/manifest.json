@@ -3,8 +3,8 @@
   "poe1": {
    "patch": "3.30.0.9.2",
    "file": "names-poe1.json",
-   "sha256": "932482c962c819f45c1f75b5225723b7766b22d79e76672d6fc2d920f44afe7d",
-   "size": 336511,
+   "sha256": "aa68fece08114cfdb20e40eaa0879aa3969f7757492f41727523155b91543daa",
+   "size": 494816,
    "items": 4698,
    "uniques": 1641,
    "built": "2026-12-28T09:36:00.846Z"
@@ -12,8 +12,8 @@
   "poe2": {
    "patch": "1.0.1.2.2",
    "file": "names-poe2.json",
-   "sha256": "b6d0b1436979676ccfb82559d997898acd316fc643fb9f91570a343a28a6292b",
-   "size": 354401,
+   "sha256": "cdddc1aa6bad529ce59657a68685bd7537a5998cfeb91b84118cce5e59b1da9a",
+   "size": 505555,
    "items": 4952,
    "uniques": 1837,
    "built": "2026-12-28T09:36:01.712Z"
