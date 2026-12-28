@@ -16,6 +16,20 @@ public static class GameNames
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, IReadOnlyDictionary<string, string>> Loaded = [];
 
+    // The Chinese names come from the official tables of the game being played (DataStore), which
+    // are updated apart from the program; set at the start, on a switch of the game and after an
+    // update of the data.
+    private static PoeTw.Core.Names.NameData? Chinese;
+
+    public static void Use(PoeTw.Core.Names.NameData data)
+    {
+        lock (Gate)
+        {
+            Chinese = data;
+            Loaded.Remove(GameLanguage.Chinese);
+        }
+    }
+
     // English name → name in this language. English itself, and a language without a file: empty.
     public static IReadOnlyDictionary<string, string> Of(string language)
     {
@@ -23,6 +37,10 @@ public static class GameNames
         {
             if (Loaded.TryGetValue(language, out var names))
                 return names;
+            if (language == GameLanguage.Chinese)
+                return Loaded[language] = Chinese is { } data
+                    ? data.Items.Select(i => (i.English, i.Chinese)).Concat(data.Uniques).DistinctBy(i => i.English, StringComparer.Ordinal).ToDictionary(i => i.English, i => i.Chinese)
+                    : new Dictionary<string, string>();
             using var stream = typeof(GameNames).Assembly.GetManifestResourceStream($"Names.{language}.json");
             names = stream is null ? new Dictionary<string, string>() : JsonSerializer.Deserialize<Dictionary<string, string>>(stream) ?? [];
             return Loaded[language] = names;

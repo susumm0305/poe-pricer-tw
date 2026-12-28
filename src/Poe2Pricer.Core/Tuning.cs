@@ -1169,6 +1169,11 @@ public static class Tuning
         // the picture (a few ms), so it can come every 50 ms, and the prices go as fast as they
         // came.
         public static readonly TimeSpan GlanceEvery = TimeSpan.FromMilliseconds(50);
+        // Reading by key press: how often it is asked whether the player acted, and how long the
+        // prices of a panel stand at most (the ground's: Settings.ManualSeconds). Not long: a
+        // panel scrolled or closed in a way PlayerInput does not see keeps the old prices.
+        public static readonly TimeSpan SettledEvery = TimeSpan.FromMilliseconds(50);
+        public static readonly TimeSpan PanelStands = TimeSpan.FromSeconds(20);
         public static readonly TimeSpan FollowEvery = TimeSpan.FromSeconds(1);
 
         // Automatic scan at most this often, whatever the settings say: the floor of the pace,

@@ -10,6 +10,10 @@ public static class GameLanguage
     public const string English = "en";
     public const string German = "de";
 
-    // The languages the program can read the game in; any other counts as English.
-    public static string Known(string? code) => code == German ? German : English;
+    // Traditional Chinese, as the international client offers it; read with PP-OCR (TitleReader).
+    public const string Chinese = "zh-Hant";
+
+    // The languages the program can read the game in; any other counts as English. The game's
+    // settings file may write Chinese as "zh-TW" or in another form.
+    public static string Known(string? code) => code == German ? German : code?.StartsWith("zh", StringComparison.OrdinalIgnoreCase) == true ? Chinese : English;
 }

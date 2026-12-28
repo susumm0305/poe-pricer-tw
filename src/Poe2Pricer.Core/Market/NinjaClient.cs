@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using PoeTw.Core.Market;
 
 namespace Poe2Pricer.Core.Market;
 
@@ -51,20 +52,27 @@ public sealed class NinjaClient : IDisposable
     private readonly string cacheDirectory;
     private DateTimeOffset nextRequest;
 
+    private readonly GameId game;
+
+    // The categories of one game: the exchange ones first, "Currency" (the rates) leading.
+    private static IEnumerable<MarketType> Types(GameId game) =>
+        game == GameId.Poe1 ? MarketTypes.Poe1 : [.. ExchangeTypes.Select(t => new MarketType(t, MarketKind.Exchange)), .. UniqueTypes.Select(t => new MarketType(t, MarketKind.Unique))];
+
     // handler, spacing: for tests, answers instead of poe.ninja and no pause between requests.
-    public NinjaClient(string? cacheDirectory = null, HttpMessageHandler? handler = null, TimeSpan? spacing = null)
+    public NinjaClient(string? cacheDirectory = null, HttpMessageHandler? handler = null, TimeSpan? spacing = null, GameId game = GameId.Poe2)
     {
+        this.game = game;
         this.spacing = spacing ?? Tuning.Control.RequestSpacing;
         this.cacheDirectory =
             cacheDirectory
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe2pricer", "ninja");
+            ?? Path.Combine(Settings.Folder, "ninja", game.Code());
         client = new HttpClient(handler ?? Connecting.Handler()) { BaseAddress = new Uri("https://poe.ninja"), Timeout = Tuning.Control.RequestTimeout, MaxResponseContentBufferSize = Tuning.Control.ResponseLimit };
         client.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
     }
 
     public async Task<string[]> LeaguesAsync(CancellationToken token = default)
     {
-        var json = await GetAsync("leagues", "/poe2/api/economy/leagues", n => n is JsonArray, token);
+        var (json, _) = await GetAsync("leagues", $"/{game.Code()}/api/economy/leagues", n => n is JsonArray, token);
         return json.AsArray().Select(l => l!["name"]!.GetValue<string>()).ToArray();
     }
 
@@ -72,35 +80,27 @@ public sealed class NinjaClient : IDisposable
     // Between two leagues poe.ninja may list the permanent ones only: then "Standard", and
     // neither the load nor the league list of the window may fail on it.
     public static string DefaultLeague(IEnumerable<string> leagues) =>
-        leagues.FirstOrDefault(l => !l.StartsWith("HC ") && l is not ("Standard" or "Hardcore")) ?? "Standard";
+        leagues.FirstOrDefault(l => !l.StartsWith("HC ") && !l.StartsWith("Hardcore") && l is not ("Standard" or "Early Access")) ?? "Standard";
 
     // fresh: ask poe.ninja also for categories younger than MaxAge ("Preise neu laden").
     public async Task<PriceBook> PricesAsync(string league, CancellationToken token = default, bool fresh = false)
     {
-        var book = new PriceBook(league);
-        var exchange = new Dictionary<string, JsonNode>();
-        foreach (var type in ExchangeTypes)
-            exchange[type] = await GetAsync(
-                Path.Combine(league, type),
-                $"/poe2/api/economy/exchange/current/overview?league={Uri.EscapeDataString(league)}&type={type}",
-                Prices,
-                token,
-                fresh
-            );
-        book.UseCurrencyRate(exchange["Currency"]);
-        foreach (var type in ExchangeTypes)
-            book.AddExchange(exchange[type], type);
-        foreach (var type in UniqueTypes)
+        var market = new MarketBook(game, league);
+        var book = new PriceBook(league) { Market = market };
+        var answers = new List<(MarketType Type, JsonNode Json, DateTimeOffset At)>();
+        foreach (var type in Types(game))
         {
-            var json = await GetAsync(
-                Path.Combine(league, type),
-                $"/poe2/api/economy/stash/current/item/overview?league={Uri.EscapeDataString(league)}&type={type}",
-                Prices,
-                token,
-                fresh
-            );
-            book.AddUniques(json, type);
+            var (json, at) = await GetAsync(Path.Combine(league, type.Name), MarketTypes.Url(game, league, type), Prices, token, fresh);
+            answers.Add((type, json, at));
         }
+        book.UseCurrencyRate(answers.First(a => a.Type.Name == "Currency").Json);
+        foreach (var (type, json, at) in answers.OrderBy(a => a.Type.Name != "Currency"))
+            market.Add(type, json, at);
+        foreach (var (type, json, _) in answers)
+            if (type.Kind == MarketKind.Exchange)
+                book.AddExchange(json, type.Name);
+            else if (type.Kind == MarketKind.Unique)
+                book.AddUniques(json, type.Name);
         // Every category empty: poe.ninja lists the league but has no prices for it.
         if (book.Count == 0)
             throw Texts.Failure(m => new InvalidDataException(m), "NinjaNoPrices", league);
@@ -163,12 +163,12 @@ public sealed class NinjaClient : IDisposable
 
     // shaped: what the caller can read. An answer that is JSON but something else (an error
     // object with status 200) is as unreadable as one that is no JSON.
-    private async Task<JsonNode> GetAsync(string key, string url, Func<JsonNode, bool> shaped, CancellationToken token, bool again = false)
+    private async Task<(JsonNode Json, DateTimeOffset At)> GetAsync(string key, string url, Func<JsonNode, bool> shaped, CancellationToken token, bool again = false)
     {
         var file = Path.Combine(cacheDirectory, key + ".json");
         var cached = await ReadCacheAsync(file, token);
         if (cached is not null && !again && DateTimeOffset.UtcNow - cached.FetchedAt < MaxAge)
-            return JsonNode.Parse(cached.Body)!;
+            return (JsonNode.Parse(cached.Body)!, cached.FetchedAt);
 
         var wait = nextRequest - DateTimeOffset.UtcNow;
         if (wait > TimeSpan.Zero)
@@ -186,7 +186,7 @@ public sealed class NinjaClient : IDisposable
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !token.IsCancellationRequested)
         {
             // Offline or poe.ninja down: an old price is better than none.
-            return cached is not null ? JsonNode.Parse(cached.Body)! : throw Texts.Failure(m => new IOException(m, e), "NinjaNotReachable", url);
+            return cached is not null ? (JsonNode.Parse(cached.Body)!, cached.FetchedAt) : throw Texts.Failure(m => new IOException(m, e), "NinjaNotReachable", url);
         }
         using (response)
         {
@@ -200,7 +200,7 @@ public sealed class NinjaClient : IDisposable
                     await response.Content.ReadAsStringAsync(token)
                 );
             else if (cached is not null)
-                return JsonNode.Parse(cached.Body)!;
+                return (JsonNode.Parse(cached.Body)!, cached.FetchedAt);
             else
                 throw Texts.Failure(m => new IOException(m), "NinjaHttp", (int)response.StatusCode, url);
             // Read before it is kept: an answer that is no JSON (the page of a proxy or of a
@@ -216,14 +216,14 @@ public sealed class NinjaClient : IDisposable
                 read = null;
             }
             if (read is null || !shaped(read))
-                return cached is not null ? JsonNode.Parse(cached.Body)! : throw Texts.Failure(m => new IOException(m), "NinjaUnreadable", url);
+                return cached is not null ? (JsonNode.Parse(cached.Body)!, cached.FetchedAt) : throw Texts.Failure(m => new IOException(m), "NinjaUnreadable", url);
             // The copy for the next time; the answer counts whether or not it can be written.
             try
             {
                 await WriteCacheAsync(file, fresh, token);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            return read;
+            return (read, fresh.FetchedAt);
         }
     }
 

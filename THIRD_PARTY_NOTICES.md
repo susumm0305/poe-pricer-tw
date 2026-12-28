@@ -534,3 +534,62 @@ the file:** the project `Poe2Pricer.App` removes it from the output folder after
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+---
+
+# 繁中版（poe-pricer-tw）新增的第三方項目
+
+## saxe78/poe2pricer 1.6.1（基礎專案）
+
+來源：https://github.com/saxe78/poe2pricer，提交 50bcf45，MIT。本專案是它的修改版；原始授權全文見 `LICENSE`，上方各節為原作者的第三方聲明，仍然適用。
+
+## PP-OCRv6 small 文字偵測與辨識模型（PaddlePaddle）
+
+隨程式提供 `data/ocr/PP-OCRv6_det_small.onnx` 與 `data/ocr/PP-OCRv6_rec_small.onnx`，未修改。來源：https://github.com/PaddlePaddle/PaddleOCR；ONNX 檔取自 PyPI 套件 `rapidocr` 3.10.1（https://github.com/RapidAI/RapidOCR）。兩者皆為 Apache License 2.0，全文見上方 OpenCvSharp 一節。模型的前後處理由本專案自行撰寫，未使用 RapidOCR 的程式碼。
+
+## Microsoft.ML.OnnxRuntime 1.32.0（Microsoft）
+
+在本機處理器上執行上述模型。來源：https://github.com/microsoft/onnxruntime，MIT。它內含的第三方元件聲明隨程式提供於 `licenses/onnxruntime-ThirdPartyNotices.txt`。
+
+```
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## OpenCC 字表（正體與簡體字形對照）
+
+`src/PoeTw.Core/Names/ZhText.cs` 中的 `Simplified` 由 OpenCC 的 `TSCharacters` 字表取出遊戲名稱用到的字。來源：https://github.com/BYVoid/OpenCC（經 PyPI 套件 `opencc-python-reimplemented` 0.1.7），Apache License 2.0。
+
+## 遊戲名稱與面板文字（`data/tw`，遊戲資料）
+
+國際服客戶端資料表中的繁體中文與英文對照，由 `tools/tw` 從官方更新伺服器的遊戲檔案匯出。內容屬於 Grinding Gear Games，**不在**本專案的 MIT 授權範圍內。
+
+## 只在開發與自動流程中使用、沒有隨程式提供
+
+| 項目 | 用途 | 授權 |
+| --- | --- | --- |
+| [pathofexile-dat](https://github.com/SnosMe/poe-dat-viewer) 16.1.1 | 匯出遊戲資料表 | MIT；相依的 `ooz-wasm` 為 GPL-3.0，只在資料流程中執行，不散布 |
+| [dat-schema](https://github.com/poe-tool-dev/dat-schema) | 資料表欄位定義 | MIT |
+| [Noto Sans CJK TC](https://github.com/notofonts/noto-cjk) | 產生測試場景 | SIL OFL 1.1 |
+| xUnit、NumPy、Pillow | 測試 | Apache-2.0、BSD-3-Clause、MIT-CMU |
+
+研究時參考但沒有取用程式碼或資料：Awakened PoE Trade（MIT）、poe2-dictionary（MIT），以及兩個沒有授權條款的繁中工具（因此只看行為，不複製）。

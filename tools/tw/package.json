@@ -1,0 +1,7 @@
+{
+  "name": "poe-tw-data",
+  "private": true,
+  "type": "module",
+  "description": "從官方內容伺服器匯出繁中與英文名稱，產生查價程式的字典資料（只在建置資料時使用，不隨程式散布）",
+  "dependencies": { "pathofexile-dat": "16.1.1" }
+}

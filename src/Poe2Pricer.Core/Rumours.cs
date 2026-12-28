@@ -662,6 +662,23 @@ public sealed class RumourReader : IDisposable
         // glänzt ...“ came out as "Fallen Stars", „Wenigstens ist es trocken ...“ as "End of
         // the Circle"). A line no picture names stays without a rumour ("?") rather than
         // getting a wrong rating.
+        if (language == GameLanguage.Chinese)
+        {
+            // Read by the Chinese recognizer and compared with the 20 texts of the game.
+            var read = new List<RumourLine>();
+            foreach (var (text, centerY, _, _) in await ocr.ReadRegionAsync(bgr, panel.Rows.Rect()))
+            {
+                string key = PanelTexts.Key(text);
+                if (key.Length < 2 || key == PanelTexts.LabelKey("islandRumours") || key.StartsWith("需求", StringComparison.Ordinal))
+                    continue;
+                var near = PanelTexts.Rumours.Select(r => (r.English, r.Chinese, r.Island, Key: PanelTexts.Key(r.Chinese))).Select(r => (Rumour: r, Distance: TitleReader.Distance(key, r.Key)))
+                    .OrderBy(r => r.Distance).Take(2).ToArray();
+                var best = near[0].Distance <= Math.Max(1, near[0].Rumour.Key.Length / 4) && near[0].Distance < near[0].Rumour.Key.Length / 2.0 && near[0].Distance < near[1].Distance ? near[0].Rumour : default;
+                var found = best.English is null ? null : NameOf(best.English) is { } name ? book.Entries.FirstOrDefault(e => e.Name == name) : null;
+                read.Add(new(found?.Name ?? "", centerY, found, language, best.Chinese, best.Island));
+            }
+            return read.ToArray();
+        }
         if (language != GameLanguage.English)
         {
             var named = new List<RumourLine>();

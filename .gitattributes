@@ -1,0 +1,6 @@
+# 合併上游時保留本專案的版本（tools/tw/sync_upstream.sh）
+README.md merge=ours
+CHANGELOG.md merge=ours
+.github/workflows/release.yml merge=ours
+data/guide/README.html merge=ours
+*.sh text eol=lf

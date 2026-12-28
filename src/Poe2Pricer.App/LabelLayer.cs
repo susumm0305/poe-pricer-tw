@@ -19,7 +19,7 @@ public sealed class LabelLayer : FrameworkElement
     private static readonly Brush LightPlate = Frozen(new SolidColorBrush(Color.FromArgb(235, 240, 234, 220)));
     private static readonly Brush Unique = Frozen(new SolidColorBrush(Color.FromRgb(223, 142, 60)));
     private static readonly Pen Outline = new(Brushes.Black, 2) { LineJoin = PenLineJoin.Round };
-    private static readonly Typeface Face = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    private static readonly Typeface Face = new(new FontFamily("Segoe UI, Microsoft JhengHei UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     public Label[] Labels { get; set; } = [];
 
@@ -90,6 +90,11 @@ public sealed class LabelLayer : FrameworkElement
                 DrawFrame(dc, l, frame);
                 continue;
             }
+            if (l.Tag is { } size0 && l.Text is { } tagged)
+            {
+                DrawTag(dc, l, tagged, size0);
+                continue;
+            }
             if (l.Row)
             {
                 DrawRow(dc, l);
@@ -148,6 +153,17 @@ public sealed class LabelLayer : FrameworkElement
     private const double SmallestPriceSize = 12;
     private const double OrbSize = 20;
 
+    // A price tag beside a ground label: the text centred in Bounds, on a plate of its own.
+    private static readonly Pen TagEdge = FrozenPen(Color.FromArgb(200, 190, 160, 90), 1);
+
+    private static void DrawTag(DrawingContext dc, Label l, string words, double size)
+    {
+        var text = Format(words, size, ColourOf(l));
+        double w = Math.Max(l.Bounds.Width, text.Width + 10), cy = l.Bounds.Y + l.Bounds.Height / 2.0;
+        dc.DrawRoundedRectangle(Plate, TagEdge, new Rect(l.Bounds.X, l.Bounds.Y, w, l.Bounds.Height), 3, 3);
+        Draw(dc, text, l.Bounds.X + (w - text.Width) / 2, cy - text.Height / 2);
+    }
+
     // Beside a list row: plate with the orb left and the number right of it; anchored at the
     // left edge, or at the right edge when AlignRight.
     private void DrawRow(DrawingContext dc, Label l)
@@ -191,10 +207,10 @@ public sealed class LabelLayer : FrameworkElement
         Draw(dc, text, x + 6 + lead + s + 6, cy - text.Height / 2, outline: !l.Light);
     }
 
-    private static readonly Typeface Regular = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static readonly Typeface Regular = new(new FontFamily("Segoe UI, Microsoft JhengHei UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
-    private static readonly Typeface Light = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Light, FontStretches.Normal);
-    private static readonly Typeface SemiBold = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static readonly Typeface Light = new(new FontFamily("Segoe UI, Microsoft JhengHei UI"), FontStyles.Normal, FontWeights.Light, FontStretches.Normal);
+    private static readonly Typeface SemiBold = new(new FontFamily("Segoe UI, Microsoft JhengHei UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Brush Card = Frozen(new SolidColorBrush(Color.FromArgb(225, 18, 18, 22)));
     private static readonly Brush Ink = Frozen(new SolidColorBrush(Color.FromRgb(235, 235, 240)));
     private static readonly Brush Faint = Frozen(new SolidColorBrush(Color.FromRgb(150, 150, 160)));

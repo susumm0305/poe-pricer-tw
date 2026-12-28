@@ -7,3 +7,8 @@ ref/
 sicherung/
 release/
 __pycache__/
+
+# 繁中版
+data/ocr/*.onnx
+node_modules/
+tools/tw/.cache/

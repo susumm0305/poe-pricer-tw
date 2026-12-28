@@ -31,6 +31,9 @@ public static class GameCapture
     // Null with a capture of a part.
     public sealed record Frame(Mat Image, Box ScreenBounds, (int X, int Y)? Pointer = null, double Scale = 1, double Popup = GameConfig.StandardPopup, string Language = GameLanguage.English, string TextSize = GameConfig.StandardTextSize, Mat? Native = null) : IDisposable
     {
+        // Which of the two games the picture shows (WindowsGameScreen).
+        public GameId Game { get; init; } = GameId.Poe2;
+
         public void Dispose()
         {
             Image.Dispose();
@@ -41,6 +44,8 @@ public static class GameCapture
     // The client area as it is on the screen, with the pointer on it: what the diagnosis saves.
     public sealed record Shot(Mat Picture, (int X, int Y)? Pointer, double Popup = GameConfig.StandardPopup, string Language = GameLanguage.English, string TextSize = GameConfig.StandardTextSize) : IDisposable
     {
+        public GameId Game { get; init; } = GameId.Poe2;
+
         public void Dispose() => Picture.Dispose();
     }
 
@@ -61,6 +66,18 @@ public static class GameCapture
         }
         return 0;
     }
+
+    // Path of Exile 1 or 2: both run under the same process names, the window's title tells.
+    public static GameId? GameOf(nint window)
+    {
+        var title = new char[256];
+        int length = GetWindowText(window, title, title.Length);
+        if (Games.Of(new string(title, 0, length), null) is { } game)
+            return game;
+        return Games.Of(null, GameFolder());
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint hwnd, char[] text, int size);
 
     // The folder the game runs from (its logs/Client.txt lies beside it); null when the game
     // is not running or its path cannot be read (another user's process).
@@ -159,6 +176,18 @@ public static class GameCapture
     // closed.
     private static WindowCapture? windowCapture;
     private static readonly object windowGate = new();
+
+    // Ends the capture kept for the window. Between two key presses it must not run: the pool
+    // holds the frame that came right after the last press, and the next press would get that
+    // old picture (and nothing of the window is to be captured without a press).
+    public static void EndWindowCapture()
+    {
+        lock (windowGate)
+        {
+            windowCapture?.Dispose();
+            windowCapture = null;
+        }
+    }
 
     private static Mat? GrabWindow(nint window, POINT origin, int width, int height, Rect part)
     {

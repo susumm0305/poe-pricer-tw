@@ -91,10 +91,12 @@ public static class RumourTexts
     // draws beside the panel (it follows the game's language, not the program window's);
     // null: as the rumour table has them (English).
     public static (string Rumour, string Island)? Shown(string language, string english) =>
-        language == GameLanguage.German && German.TryGetValue(english, out var rumour) ? (rumour, GermanIslands[english]) : null;
+        language == GameLanguage.German && German.TryGetValue(english, out var rumour) ? (rumour, GermanIslands[english])
+        : language == GameLanguage.Chinese && PanelTexts.Rumours.FirstOrDefault(r => r.English == english) is { English: not null } zh ? (zh.Chinese, zh.Island) : null;
 
     // The texts as the client of this language writes them, each with the English text it
     // stands for. A language without texts of its own: the English ones.
     public static IReadOnlyList<(string Shown, string English)> In(string language) =>
+        language == GameLanguage.Chinese ? PanelTexts.Rumours.Select(r => (r.Chinese, r.English)).ToArray() :
         language == GameLanguage.German ? All.Select(t => (German[t.Text], t.Text)).ToArray() : All.Select(t => (t.Text, t.Text)).ToArray();
 }

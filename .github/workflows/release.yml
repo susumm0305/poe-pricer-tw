@@ -1,12 +1,8 @@
 name: Release
 
-# A release built from a tag on GitHub's Windows runner, not on a private machine: the two
-# publishes, the two zips, the Velopack installer and update package, and SHA256 sums of every
-# file. The log of this run is public, so anyone can follow which commit the files come from,
-# and anyone can build the same commit with "dotnet publish" themselves.
-# The result is a DRAFT release: its notes are written and it is published by hand. A tag with
-# a suffix (v1.2.0-rc1) makes a draft pre-release, for trying the workflow; installed copies
-# never update to a pre-release or a draft.
+# 推送版本標籤（v0.1.0）時：測試通過後才打包並發佈到本專案的 Releases；已安裝的程式從這裡更新。
+# 標籤帶後綴（v0.2.0-rc1）為測試版，已安裝的程式不會自動更新到測試版。
+# 舊版本保留在 Releases，需要時可直接安裝回去。
 
 on:
   push:
@@ -15,88 +11,50 @@ on:
 permissions:
   contents: write
 
+env:
+  PYTHONUTF8: 1
+
 jobs:
   release:
     runs-on: windows-2025
+    timeout-minutes: 45
     env:
       TAG: ${{ github.ref_name }}
-      # Velopack's packer; the same version as the Velopack package in Poe2Pricer.App.csproj.
-      VPK_VERSION: 1.2.161
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The token with write access is not left in .git/config while the build runs the
-          # packages' own build steps; the release is made by gh with the token from env.
+          # 建置期間會執行套件自己的步驟，不把有寫入權限的憑證留在 .git/config。
           persist-credentials: false
-      # The SDK version from global.json, not the newest 10.0.x: the same inputs for the same
-      # commit, with the package versions and hashes from the packages.lock.json files (restored
-      # in locked mode below, which fails instead of taking another version).
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
-
       - name: Version from the tag
         shell: pwsh
         run: |
           $v = $env:TAG.TrimStart('v')
-          $props = (Select-String -Path Directory.Build.props -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
-          if ($v.Split('-')[0] -ne $props) { throw "Tag $env:TAG does not match the version $props in Directory.Build.props" }
+          $props = (dotnet msbuild src/Poe2Pricer.App -getProperty:Version).Trim()
+          if ($v.Split('-')[0] -ne $props) { throw "標籤 $env:TAG 與 Directory.Build.props 的版本 $props 不同" }
           "VERSION=$v" >> $env:GITHUB_ENV
-
-      - name: Publish
+      - name: Tests
         shell: pwsh
         run: |
-          dotnet publish src/Poe2Pricer.App -c Release -o out/fd "-p:Version=$env:VERSION" -p:RestoreLockedMode=true --nologo
+          python tools/tw/fetch_models.py
+          dotnet run --project tests/PoeTw.Tests -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet publish src/Poe2Pricer.App -c Release -r win-x64 --self-contained true -o out/sc "-p:Version=$env:VERSION" -p:RestoreLockedMode=true --nologo
+          dotnet run --project tests/PoeTw.WinTests -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # OpenCvSharp's runtime package can bring an FFmpeg wrapper the program does not use.
-          $ffmpeg = Get-ChildItem out -Recurse -File | Where-Object Name -match 'ffmpeg'
-          if ($ffmpeg) { throw "FFmpeg wrapper in the publish: $($ffmpeg.FullName)" }
-
-      - name: Zips
+      - name: Pack
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory dist | Out-Null
-          foreach ($pair in @(@('sc', "poe2pricer-$env:VERSION-win-x64.zip"), @('fd', "poe2pricer-$env:VERSION-win-x64-framework-dependent.zip"))) {
-            # Everything inside a folder poe2pricer/, as the zips have always been.
-            Remove-Item stage -Recurse -Force -ErrorAction SilentlyContinue
-            New-Item -ItemType Directory stage | Out-Null
-            Copy-Item "out/$($pair[0])" stage/poe2pricer -Recurse
-            Compress-Archive -Path stage/poe2pricer -DestinationPath "dist/$($pair[1])"
-          }
-
-      - name: Installer
+        run: ./tools/tw/package.ps1 -Version $env:VERSION
+      - name: Install, start, uninstall
         shell: pwsh
-        run: |
-          dotnet tool install -g vpk --version $env:VPK_VERSION
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # packId not "poe2pricer": the setup installs to %LOCALAPPDATA%\<packId>, and that folder
-          # holds the program's settings — an existing one would count as "already installed".
-          vpk pack --packId poe2pricer-app --packVersion $env:VERSION --packDir out/sc --runtime win-x64 --channel win `
-            --mainExe poe2pricer.exe --packTitle poe2pricer --packAuthors saxe78 --icon assets/poe2pricer.ico `
-            --shortcuts StartMenuRoot --noPortable --outputDir installer
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Copy-Item installer/* dist/
-
-      - name: SHA256 sums
-        shell: pwsh
-        run: |
-          $sums = Get-ChildItem dist -File | Sort-Object Name | ForEach-Object {
-            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
-          }
-          # Unix line ends: "sha256sum -c SHA256SUMS.txt" reads the file as it is (with CRLF it
-          # took the "\r" for part of each name; Get-FileHash on Windows does not care).
-          [IO.File]::WriteAllText((Join-Path $PWD 'dist/SHA256SUMS.txt'), ($sums -join "`n") + "`n")
-          # In the public log as well, not only in the release.
-          $sums | Write-Output
-
-      - name: Draft release
+        run: ./tools/tw/try_installer.ps1 -Setup (Get-ChildItem dist -Filter *Setup.exe).FullName
+      - name: Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $pre = if ($env:VERSION.Contains('-')) { '--prerelease' } else { $null }
-          $notes = "Built by GitHub Actions from $env:TAG ($env:GITHUB_SHA), run $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID. SHA256 sums in SHA256SUMS.txt and in the log of the run."
-          gh release create $env:TAG (Get-ChildItem dist -File).FullName --draft $pre --title "poe2pricer $env:VERSION" --notes $notes
+          $notes = "由 GitHub Actions 從 $env:TAG（$env:GITHUB_SHA）建置：$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`n`n下載並執行 Setup.exe 即可安裝。檔案雜湊見 SHA256SUMS.txt。已驗證與尚未實機驗證的項目見 docs/tw/STATUS.md。"
+          gh release create $env:TAG (Get-ChildItem dist -File).FullName $pre --title "POE 繁中查價 $env:VERSION" --notes $notes
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

@@ -93,6 +93,28 @@ public sealed class OverlayEngine : IDisposable
     private readonly ITimer glance;
     private readonly ITimer follow;
     private readonly ITimer auto;
+    // Reading by key press only (Settings.AutomaticReading off, the default): one picture per
+    // press, nothing captured in between. What was read stands until its time is over, the
+    // player clicks or walks (the prices no longer belong to what is on the screen), the game
+    // loses the foreground, or the key comes again.
+    private readonly ITimer settled;
+    private DateTimeOffset settledUntil;
+    // A picture taken by key press is being read, or its prices are still loading: what the
+    // player does meanwhile already makes its places wrong.
+    private bool reading;
+    private bool Automatic => settings.AutomaticReading;
+
+    // Nothing is captured while set: the diagnosis measures the game's frame rate without us.
+    public bool Resting { get; set; }
+
+    // A window was read and labelled: its name, what came out, the picture (diagnosis).
+    public event Action<string, Picture, Mat>? Labelled;
+
+    // The player pressed a mouse button or a movement key since this was last asked (PlayerInput);
+    // asked only while something read by key press is shown.
+    public Func<bool> PlayerActed { get; set; } = () => false;
+    // Counting starts anew: a picture is taken now.
+    public Action WatchPlayer { get; set; } = () => { };
     private Settings settings;
 
     // Only touched on the control's thread.
@@ -138,8 +160,70 @@ public sealed class OverlayEngine : IDisposable
         glance = time.CreateTimer(_ => Enqueue(GlanceAsync), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         follow = time.CreateTimer(_ => Enqueue(FollowAsync), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         auto = time.CreateTimer(_ => Enqueue(AutoAsync), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        settled = time.CreateTimer(_ => Enqueue(SettledAsync), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         SetAuto(settings);
     }
+
+    private void Settle()
+    {
+        if (open is null)
+            return;
+        var stands = open.Window is Ground.GroundGameWindow ? TimeSpan.FromSeconds(Math.Clamp(settings.ManualSeconds, 1, 60)) : Tuning.Control.PanelStands;
+        settledUntil = time.GetUtcNow() + stands;
+        settled.Change(Tuning.Control.SettledEvery, Tuning.Control.SettledEvery);
+    }
+
+    private async Task SettledAsync()
+    {
+        if (reading)
+        {
+            if (!PlayerActed())
+                return;
+            reading = false;
+            if (open is not null)
+                Hide();
+            else
+                generation++;
+            log("not shown: the player moved while the picture was read");
+            Status?.Invoke(new(Texts.Get("ReadMoved")));
+            return;
+        }
+        if (Automatic || open is null)
+        {
+            settled.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return;
+        }
+        if (busy)
+            return;
+        if (!screen.InFront || PlayerActed() || time.GetUtcNow() >= settledUntil)
+        {
+            Hide();
+            return;
+        }
+        // A price asked on the trade site comes later: the window is asked again with the
+        // picture it was read from, not with a new one.
+        if (lastFrame is not { } frame || open.Glance(frame, prices.Ready, Context()) is not Glance.Relabel relabel)
+            return;
+        busy = true;
+        try
+        {
+            int started = generation;
+            open = relabel.Next;
+            await LabelAsync(new GameCapture.Frame(frame.Image.Clone(), frame.ScreenBounds, frame.Pointer, frame.Scale, frame.Popup, frame.Language, frame.TextSize, frame.Native?.Clone()) { Game = frame.Game }, started);
+        }
+        finally
+        {
+            Release();
+        }
+    }
+
+    // The other game, or its window is gone: nothing read before may stand.
+    public void GameChanged() => Enqueue(() =>
+    {
+        if (open is not null)
+            Hide();
+        return Task.CompletedTask;
+    });
 
     // For tests and diagnosis; read on the control's thread or after IdleAsync.
     public IOpenWindow? Open => open;
@@ -157,9 +241,12 @@ public sealed class OverlayEngine : IDisposable
             // go at once and come back with the next follow, once the new book is there; they
             // must not stand through the load, nor for good when it fails. Rumour ratings do
             // not depend on the league.
-            bool otherLeague = s.League != settings.League;
+            bool otherLeague = s.League != settings.League || s.LeaguePoe1 != settings.LeaguePoe1;
+            bool otherReading = s.AutomaticReading != settings.AutomaticReading;
             settings = s;
             SetAuto(s);
+            if ((otherReading || otherLeague && !Automatic) && open is not null)
+                Hide();
             if (otherLeague && open is not null)
             {
                 // A follow still running reckons with the old book: its result is dropped,
@@ -170,7 +257,7 @@ public sealed class OverlayEngine : IDisposable
                 if (visible && lastScreen is { } b)
                     Show(new Scene(b, [], lastRumours, lastScale));
             }
-            if (open is not null)
+            if (open is not null && Automatic)
                 StartChecks();
             return Task.CompletedTask;
         });
@@ -482,7 +569,7 @@ public sealed class OverlayEngine : IDisposable
         else
         {
             hiddenByKey = false;
-            await ShowAsync(quiet: false, _ => true);
+            await ShowAsync(quiet: false, SwitchedOn);
         }
     }
 
@@ -504,14 +591,17 @@ public sealed class OverlayEngine : IDisposable
             return;
         keyWaiting = false;
         if (open is null)
-            Enqueue(() => ShowAsync(quiet: false, _ => true));
+            Enqueue(() => ShowAsync(quiet: false, SwitchedOn));
     }
+
+    // The switches of the settings window turn a feature on or off altogether.
+    private bool SwitchedOn(IGameWindow window) => window.Profile.Auto.Get(settings) || window is Ground.GroundGameWindow && settings.HoverPrices;
 
     // Hidden by key: the automatic scan leaves it hidden until the window has been closed once
     // (15:17 test: auto scan brought it back 2 s after Alt+F).
     private async Task AutoAsync()
     {
-        if (open is not null || busy || !screen.InFront)
+        if (open is not null || busy || Resting || !screen.InFront)
             return;
         if (!hiddenByKey)
         {
@@ -544,6 +634,12 @@ public sealed class OverlayEngine : IDisposable
         try
         {
             var total = Stopwatch.StartNew();
+            if (!Automatic)
+            {
+                WatchPlayer(); // what was pressed before counts no more
+                reading = true;
+                settled.Change(Tuning.Control.SettledEvery, Tuning.Control.SettledEvery);
+            }
             var context = Context();
             var (frame, found) = await Task.Run(async () =>
             {
@@ -599,11 +695,16 @@ public sealed class OverlayEngine : IDisposable
                 open = null;
                 throw;
             }
-            if (started == generation)
+            if (started != generation)
+                return;
+            if (Automatic)
                 StartChecks();
+            else
+                Settle();
         }
         finally
         {
+            reading = false;
             Release();
         }
     }
@@ -631,6 +732,7 @@ public sealed class OverlayEngine : IDisposable
             return;
         }
         open = picture.Next;
+        Labelled?.Invoke(window.Window.Profile.Name, picture, frame.Image);
         lastPicture = picture;
         lastLabels = picture.Labels;
         lastMarks = picture.Marks ?? [];
@@ -654,7 +756,7 @@ public sealed class OverlayEngine : IDisposable
     // Every GameWindows.FollowEvery: still there, changed (read again) or kept; labels drawn anew.
     private async Task FollowAsync()
     {
-        if (busy || open is null)
+        if (busy || open is null || Resting)
             return;
         if (!screen.InFront)
         {
@@ -689,6 +791,8 @@ public sealed class OverlayEngine : IDisposable
             long took = watch.ElapsedMilliseconds;
             try
             {
+                if (captured is not null && window.Window is Ground.GroundGameWindow)
+                    await GaugeAsync(captured);
                 return captured is null ? (captured, (IOpenWindow?)null, took) : (captured, await window.FollowAsync(captured, context), took);
             }
             catch
@@ -731,7 +835,7 @@ public sealed class OverlayEngine : IDisposable
     // busy.
     private async Task GlanceAsync()
     {
-        if (glanceBusy || open is null || !screen.InFront)
+        if (glanceBusy || open is null || Resting || !screen.InFront)
             return;
         glanceBusy = true;
         int started = generation;
@@ -846,7 +950,10 @@ public sealed class OverlayEngine : IDisposable
         {
             if (visible)
                 log("hidden: game not in foreground");
-            HideOverlay();
+            if (Automatic)
+                HideOverlay();
+            else
+                Hide();
         }
         else if (!visible && lastScreen is { } b)
         {
@@ -902,7 +1009,7 @@ public sealed class OverlayEngine : IDisposable
             using var shot = screen.Snapshot();
             if (shot is null)
                 return null;
-            using var frame = GameCapture.Stored(shot.Picture, shot.Pointer, null, shot.Popup, shot.Language);
+            using var frame = GameCapture.Stored(shot.Picture, shot.Pointer, null, shot.Popup, shot.Language) with { Game = shot.Game };
             Directory.CreateDirectory(folder);
             var name = Path.Combine(folder, DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
             // From the screen, the picture could hold other windows over the game (a video, a
@@ -913,7 +1020,7 @@ public sealed class OverlayEngine : IDisposable
             else
                 log("diagnostics: picture not saved (read from the screen, could show other windows)");
             var fresh = new List<object>();
-            foreach (var window in windows.All)
+            foreach (var window in windows.All.Where(w => w.In(frame.Game)))
             {
                 if (await window.LookAsync(frame, context) is not { } found)
                     continue;
@@ -1066,6 +1173,7 @@ public sealed class OverlayEngine : IDisposable
         exactAsked = false;
         follow.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         glance.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        settled.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         HideOverlay();
         open = null;
         // Nothing of this window may come back with a foreground change while the next one is
@@ -1127,6 +1235,7 @@ public sealed class OverlayEngine : IDisposable
 
     public void Dispose()
     {
+        settled.Dispose();
         glance.Dispose();
         follow.Dispose();
         auto.Dispose();

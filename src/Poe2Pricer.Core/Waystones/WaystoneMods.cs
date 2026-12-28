@@ -19,6 +19,11 @@ public sealed record WaystoneMod(string Kind, string Text, string Stat, int? Min
 
     public string KeyDe { get; } = WaystoneMods.KeyOf(De ?? Text);
 
+    // The line as the Traditional Chinese client writes it.
+    public string? Zh { get; } = PanelTexts.Waystone(Text);
+
+    public string KeyZh { get; } = WaystoneMods.KeyOf(PanelTexts.Waystone(Text) ?? Text);
+
     public override string ToString() => Text;
 }
 
@@ -56,6 +61,7 @@ public static partial class WaystoneMods
     // where the game wrote "e", "ä" or "ü" (21.10.2026, "MONSTERSELTENHÉIT", "PRÅFIX"), and the
     // German texts are compared in the same plain letters.
     public static string KeyOf(string line) =>
+        PanelTexts.Chinese(line) ? PanelTexts.Key(Plain(PanelTexts.Plain(line))) :
         new(Plain(line).Replace("ß", "ss").Replace("ẞ", "SS").Normalize(System.Text.NormalizationForm.FormD).ToLowerInvariant()
             .Where(char.IsLetter).ToArray());
 
@@ -71,20 +77,23 @@ public static partial class WaystoneMods
         string plain = SlashPerCent().Replace(Plain(line), "$1%");
         foreach (Match m in Number().Matches(plain))
         {
-            bool letterBefore = m.Index > 0 && char.IsLetter(plain[m.Index - 1]);
-            bool letterAfter = m.Index + m.Length < plain.Length && char.IsLetter(plain[m.Index + m.Length]);
+            // Chinese stands right against its numbers ("地圖內含有2個…").
+            bool letterBefore = m.Index > 0 && Letter(plain[m.Index - 1]);
+            bool letterAfter = m.Index + m.Length < plain.Length && Letter(plain[m.Index + m.Length]);
             if (!(letterBefore && letterAfter))
                 return int.Parse(m.Groups[1].Value);
         }
         return null;
     }
 
+    private static bool Letter(char c) => char.IsLetter(c) && c < '一';
+
     // The mod an OCR line stands for, and how far the OCR went from its text: at most
     // Tolerance of the letters may differ (the Windows OCR turns "have" into "ÅAV€S" and loses
     // a letter here and there, which the letters-only key absorbs for the most part). Among
     // the four "Monsters deal #% of Damage as Extra <element>" lines the nearest wins; a
     // garble would have to hit the element's letters alone to cross over.
-    public static (WaystoneMod Mod, int Distance)? Match(string line) => Nearest(KeyOf(line), All, m => [m.Key, m.KeyDe]);
+    public static (WaystoneMod Mod, int Distance)? Match(string line) => Nearest(KeyOf(line), All, m => [m.Key, m.KeyDe, m.KeyZh]);
 
     // The item whose text a line's key stands for. First the whole line, within Tolerance of
     // the letters. Failing that, a part of a line: the OCR now and then loses the first words
@@ -93,34 +102,34 @@ public static partial class WaystoneMods
     // any other, still names it; two that fit alike leave the line unread.
     public static (T Item, int Distance)? Nearest<T>(string key, IEnumerable<T> items, Func<T, string[]> keysOf) where T : class
     {
-        if (key.Length < MinimumKey)
+        if (key.Length < MinimumOf(key))
             return null;
         T? best = null;
-        int bestDistance = int.MaxValue, bestLength = 0, runnerUp = int.MaxValue;
+        int bestDistance = int.MaxValue, bestTolerance = 0, runnerUp = int.MaxValue;
         foreach (var item in items)
         {
             // The item's nearest wording (English or German).
-            int distance = int.MaxValue, length = 0;
+            int distance = int.MaxValue, tolerance = 0;
             foreach (string itemKey in keysOf(item))
             {
-                if (Math.Abs(itemKey.Length - key.Length) > Tolerance(itemKey.Length))
+                if (Math.Abs(itemKey.Length - key.Length) > Tolerance(itemKey))
                     continue;
                 int d = TitleReader.Distance(key, itemKey);
                 if (d < distance)
-                    (distance, length) = (d, itemKey.Length);
+                    (distance, tolerance) = (d, Tolerance(itemKey));
             }
             if (distance < bestDistance)
-                (runnerUp, best, bestDistance, bestLength) = (bestDistance, item, distance, length);
+                (runnerUp, best, bestDistance, bestTolerance) = (bestDistance, item, distance, tolerance);
             else if (distance < runnerUp)
                 runnerUp = distance;
         }
         // Two texts as near as each other leave the line unread: "Monsters deal 20% of Damage as
         // Extra" without its element was taken for the first of the four (review before 1.2.0).
-        if (best is not null && bestDistance <= Tolerance(bestLength) && bestDistance < runnerUp)
+        if (best is not null && bestDistance <= bestTolerance && bestDistance < runnerUp)
             return (best, bestDistance);
-        if (best is not null && bestDistance <= Tolerance(bestLength))
+        if (best is not null && bestDistance <= bestTolerance)
             return null;
-        if (key.Length < MinimumPart)
+        if (key.Length < (PanelTexts.Chinese(key) ? MinimumPartZh : MinimumPart))
             return null;
         (best, bestDistance) = (null, int.MaxValue);
         int second = int.MaxValue;
@@ -132,7 +141,7 @@ public static partial class WaystoneMods
             else if (distance < second)
                 second = distance;
         }
-        return best is not null && bestDistance <= Tolerance(key.Length) && bestDistance < second ? (best, bestDistance) : null;
+        return best is not null && bestDistance <= Tolerance(key) && bestDistance < second ? (best, bestDistance) : null;
     }
 
     // How far a key is from the closest run of letters inside a text: the text's start and end
@@ -189,6 +198,13 @@ public static partial class WaystoneMods
 
     // One letter in six may be off; at least two.
     public static int Tolerance(int keyLength) => Math.Max(2, keyLength / 6);
+
+    // A Chinese character says as much as a word: one in eight may be off, at least one.
+    public static int Tolerance(string key) => PanelTexts.Chinese(key) ? Math.Max(1, key.Length / 8) : Tolerance(key.Length);
+
+    public static int MinimumOf(string key) => PanelTexts.Chinese(key) ? MinimumKeyZh : MinimumKey;
+
+    private const int MinimumKeyZh = 3, MinimumPartZh = 5;
 
     [GeneratedRegex(@"\((\s*(?<lo>-?\d+)\s*(-|–|to)\s*(?<hi>-?\d+)\s*)\)")]
     private static partial Regex RollSpan();

@@ -1,0 +1,283 @@
+using OpenCvSharp;
+
+namespace PoeTw.Core.Ground;
+
+// 文字偵測只給出「有文字的地方」：相鄰標籤會黏成一框，長名稱也可能被截斷。
+// 截斷的名稱可能剛好是另一個物品（覺醒．X 截成 X），所以辨識前先找出標籤底板的左右邊界：
+// 底板邊緣（或框線）在整個標籤高度都有顏色變化，文字筆畫則碰不到上下留白。
+public static class PlateFinder
+{
+    // Closed：至少一側緊接著底板邊界。
+    public readonly record struct Plate(Rect Box, bool Closed);
+
+    private const double RowsNeeded = .8; // 至少這麼多列在同一個 x 有變化才算邊界
+    private const double Margin = .1; // 而且最上與最下這一部分也要有：文字筆畫碰不到留白
+    private const double LeastContrast = 9;
+
+    public static List<Plate> Find(Mat bgr, IReadOnlyList<Rect> boxes)
+    {
+        var plates = new List<Plate>();
+        foreach (var line in Lines(boxes))
+            foreach (var plate in Cut(bgr, line))
+                if (!plates.Any(p => Same(p.Box, plate.Box)))
+                    plates.Add(plate);
+        return plates;
+    }
+
+    private static bool Same(Rect a, Rect b)
+    {
+        var both = a.Intersect(b);
+        return both.Width * both.Height > .5 * Math.Min(a.Width * a.Height, b.Width * b.Height);
+    }
+
+    // 同一水平線上靠得很近的框屬於同一段；段內再依邊界切開。
+    private static List<List<Rect>> Lines(IReadOnlyList<Rect> boxes)
+    {
+        var lines = new List<List<Rect>>();
+        foreach (var box in boxes.OrderBy(b => b.X))
+        {
+            var line = lines.FirstOrDefault(l => l[^1] is var last
+                && box.X - l.Max(b => b.Right) < Math.Min(last.Height, box.Height) * 1.2
+                && Math.Min(last.Bottom, box.Bottom) - Math.Max(last.Y, box.Y) > .6 * Math.Min(last.Height, box.Height)
+                && Math.Max(last.Height, box.Height) < 1.6 * Math.Min(last.Height, box.Height));
+            if (line is null)
+                lines.Add([box]);
+            else
+                line.Add(box);
+        }
+        return lines;
+    }
+
+    // 比這更寬（以字寬計）的空白一定是兩個標籤。「（等級 7） x20」的右括號之後約有 1 個字寬的空白，
+    // 所以不能更小；更窄但其實是兩個標籤的情形，由 GroundReader 在讀不出名稱時再切。
+    private const double LabelGap = 1.2;
+
+    private static unsafe List<Plate> Cut(Mat bgr, List<Rect> line)
+    {
+        int height = (int)line.Average(b => b.Height);
+        var (top, bottom, seen) = Band(bgr, line, height);
+        (top, bottom) = Fit(bgr, line, height, (top, bottom), seen);
+        height = bottom - top;
+        int reach = height * 4, from = Math.Max(0, line[0].X - reach), to = Math.Min(bgr.Width, line.Max(b => b.Right) + reach), width = to - from;
+        var band = new Rect(from, top + 1, width, bottom - top - 2);
+        if (width < 8 || band.Height < 6)
+            return [];
+
+        // 每一行（x）與每一列（y）的明暗變化：筆畫所在之處變化大，留白與底板邊界則否。
+        int skip = Math.Max(1, band.Height / 12), rows = band.Height - 2 * skip;
+        var spread = new int[width];
+        var low = new byte[width];
+        var high = new byte[width];
+        Array.Fill(low, (byte)255);
+        var inBox = new bool[width];
+        foreach (var b in line)
+            Array.Fill(inBox, true, Math.Max(0, b.X - from), Math.Min(width, b.Right - from) - Math.Max(0, b.X - from));
+        var rowSpread = new int[band.Height];
+        for (int y = 0; y < band.Height; y++)
+        {
+            byte* row = (byte*)bgr.Ptr(band.Y + y) + from * 3;
+            byte rowLow = 255, rowHigh = 0;
+            for (int x = 0; x < width; x++)
+            {
+                byte v = (byte)((row[x * 3] + 2 * row[x * 3 + 1] + row[x * 3 + 2]) >> 2);
+                if (y >= skip && y < band.Height - skip)
+                {
+                    low[x] = Math.Min(low[x], v);
+                    high[x] = Math.Max(high[x], v);
+                }
+                if (inBox[x])
+                    (rowLow, rowHigh) = (Math.Min(rowLow, v), Math.Max(rowHigh, v));
+            }
+            rowSpread[y] = rowHigh - rowLow;
+        }
+        for (int x = 0; x < width; x++)
+            spread[x] = high[x] - low[x];
+        var strong = Enumerable.Range(0, width).Where(x => inBox[x]).Select(x => spread[x]).Order().ToArray();
+        double contrast = strong[(int)(strong.Length * .8)];
+        double limit = Math.Max(14, contrast * .38);
+        int inkRows = rowSpread.Count(r => r > contrast * .5);
+        double em = Math.Clamp(inkRows / .92, band.Height * .6, band.Height * .95);
+
+        var edge = new bool[width];
+        foreach (var e in Edges(bgr, band).Where(e => Bare(bgr, band, e.From, -1) && Bare(bgr, band, e.To, 1)))
+            Array.Fill(edge, true, e.From, e.To - e.From + 1);
+
+        // 連續的筆畫群：被底板邊界或夠寬的空白分開。真正的邊界至少有一側是底板的留白；
+        // 兩側筆畫都貼得很近的「邊界」其實是長直筆畫（階、符），切下去會變成另一個名稱。
+        var clusters = new List<(int From, int To)>();
+        int start = -1, last = -1, edgeFrom = -1, edgeTo = -1;
+        for (int x = 0; x <= width; x++)
+        {
+            if (x < width && edge[x])
+                (edgeFrom, edgeTo) = (edgeFrom < 0 ? x : edgeFrom, x);
+            else if (x == width || spread[x] > limit)
+            {
+                if (start >= 0 && (x == width || x - last > em * LabelGap || edgeFrom >= 0 && Math.Max(edgeFrom - last, x - edgeTo) > em * .25))
+                {
+                    clusters.Add((start, last + 1));
+                    start = -1;
+                }
+                if (start < 0)
+                    start = x;
+                last = x;
+                edgeFrom = edgeTo = -1;
+            }
+        }
+        var found = new List<Plate>();
+        foreach (var (inkFrom, inkTo) in clusters)
+        {
+            int covered = 0;
+            for (int x = inkFrom; x < inkTo; x++)
+                if (inBox[x])
+                    covered++;
+            if (covered < em * .5 || inkTo - inkFrom < em * 1.1)
+                continue;
+            // 左右各留一點底板；附近有底板邊界就到邊界為止，碰到別的筆畫就停。
+            int left = Side(inkFrom, -1), right = Side(inkTo - 1, 1) + 1;
+            found.Add(new(new Rect(from + left, top, right - left, bottom - top), left > 0 && edge[left - 1] || right < width && edge[right]));
+        }
+        return found;
+
+        int Side(int ink, int step)
+        {
+            int pad = (int)(em * .42), far = (int)(em * 1.3), free = 0;
+            for (int x = ink + step; x >= 0 && x < width && free < far; x += step)
+            {
+                if (edge[x])
+                    return ink + step * free;
+                if (spread[x] > limit)
+                    break;
+                free++;
+            }
+            return ink + step * Math.Min(free, pad);
+        }
+    }
+
+    // 邊界的這一側緊接著一段沒有筆畫的留白（底板的內距或底板外的地面）。
+    // 夠長的直筆（階、符）也可能貫穿底板，但旁邊緊鄰其他筆畫。
+    private static unsafe bool Bare(Mat bgr, Rect band, int edge, int side)
+    {
+        int reach = Math.Max(2, band.Height / 9), changed = 0, seen = 0;
+        for (int i = 2; i < 2 + reach; i++)
+        {
+            int x = band.X + edge + side * i;
+            if (x < 0 || x >= bgr.Width)
+                break;
+            for (int y = band.Y + 1; y < band.Bottom; y++, seen++)
+            {
+                byte* above = (byte*)bgr.Ptr(y - 1) + x * 3, here = (byte*)bgr.Ptr(y) + x * 3;
+                if (Math.Abs(above[0] - here[0]) + Math.Abs(above[1] - here[1]) + Math.Abs(above[2] - here[2]) > 90)
+                    changed++;
+            }
+        }
+        return changed <= seen * .03;
+    }
+
+    // 底板上下緣不明顯時（暗底標籤在暗地面上），改由文字筆畫的上下範圍推算；
+    // 標籤的留白約為字高的 .22。
+    private static unsafe (int Top, int Bottom) Fit(Mat bgr, List<Rect> line, int height, (int Top, int Bottom) band, bool seen)
+    {
+        var widest = line.MaxBy(b => b.Width);
+        int inset = Math.Min((int)(height * .6), widest.Width / 4), reach = height / 2, first = Math.Max(0, band.Top - reach), last = Math.Min(bgr.Height, band.Bottom + reach);
+        var spread = new int[last - first];
+        for (int y = first; y < last; y++)
+        {
+            byte* row = (byte*)bgr.Ptr(y);
+            int low = 255, high = 0;
+            for (int x = Math.Max(0, widest.X + inset); x < Math.Min(bgr.Width, widest.Right - inset); x++)
+            {
+                int v = (row[x * 3] + 2 * row[x * 3 + 1] + row[x * 3 + 2]) >> 2;
+                (low, high) = (Math.Min(low, v), Math.Max(high, v));
+            }
+            spread[y - first] = high - low;
+        }
+        int centre = (line.Min(b => b.Y) + line.Max(b => b.Bottom)) / 2 - first;
+        double limit = spread.Skip(Math.Max(0, centre - height / 4)).Take(height / 2).Order().ElementAt(height / 4) * .5;
+        int from = centre, to = centre;
+        while (from > 0 && (spread[from - 1] > limit || from > 1 && spread[from - 2] > limit))
+            from--;
+        while (to < spread.Length - 1 && (spread[to + 1] > limit || to < spread.Length - 2 && spread[to + 2] > limit))
+            to++;
+        int ink = to - from + 1, pad = Math.Max(2, (int)Math.Round(ink * .22));
+        var fitted = (Top: Math.Max(0, first + from - pad), Bottom: Math.Min(bgr.Height, first + to + 1 + pad));
+        // 筆畫範圍不像一行字（整片亂紋）時不採用。
+        bool sensible = ink >= height * .4 && ink <= height * 1.3 && from > 0 && to < spread.Length - 1;
+        // 找到的邊緣若切過筆畫，那是字裡的橫筆而不是底板。
+        bool crossed = first + from < band.Top - 1 || first + to > band.Bottom;
+        return sensible && (!seen || crossed) ? fitted : band;
+    }
+
+    // 底板的上下緣：在文字框的上下邊附近，找幾乎橫貫整個文字寬度的顏色變化；找不到就用文字框。
+    private static (int Top, int Bottom, bool Seen) Band(Mat bgr, List<Rect> line, int height)
+    {
+        int top = line.Min(b => b.Y), bottom = line.Max(b => b.Bottom);
+        var widest = line.MaxBy(b => b.Width);
+        int above = Math.Max(0, top - (int)(height * .45)), below = Math.Min(bgr.Height, bottom + (int)(height * .45));
+        // 偵測框左右常比底板寬一點，只取中段。
+        int inset = Math.Min((int)(height * .6), widest.Width / 4);
+        using var strip = new Mat(bgr, new Rect(widest.X + inset, above, widest.Width - 2 * inset, below - above));
+        using var turned = new Mat();
+        Cv2.Transpose(strip, turned);
+        // 轉置後「列」就是原圖的行，沿用同一個邊界搜尋。
+        var edges = Edges(turned, new Rect(0, 0, turned.Width, turned.Height)).Select(e => (From: e.From + above, To: e.To + above)).ToArray();
+        // 小字的偵測框會比底板還高，所以往內找到接近文字中心為止；取最靠近中心的邊，才是自己的底板。
+        int centre = (top + bottom) / 2, core = height / 5;
+        int? first = edges.Where(e => e.To <= centre - core).Select(e => (int?)e.To + 1).LastOrDefault();
+        int? last = edges.Where(e => e.From >= centre + core).Select(e => (int?)e.From).FirstOrDefault();
+        // 文字在底板裡垂直置中：只找到一側時，另一側取對稱的距離。
+        if (first is null && last is null)
+            return (top, bottom, false);
+        bool both = first is not null && last is not null;
+        first ??= top - (last - bottom);
+        last ??= bottom + (top - first);
+        int from = Math.Max(0, (int)first!), to = Math.Min(bgr.Height, (int)last!);
+        return to - from >= height * .5 && to - from < height * 1.6 ? (from, to, both) : (top, bottom, false);
+    }
+
+    // 區域內每個「幾乎每一列都有水平顏色變化」的 x 範圍（框線的兩側合成一個）。
+    private static unsafe List<(int From, int To)> Edges(Mat bgr, Rect area)
+    {
+        var edges = new List<(int, int)>();
+        if (area.Width < 8 || area.Height < 5)
+            return edges;
+        int w = area.Width, h = area.Height;
+        var difference = new byte[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            var row = new ReadOnlySpan<byte>((byte*)bgr.Ptr(area.Y + y) + area.X * 3, w * 3);
+            for (int x = 1; x < w - 1; x++)
+            {
+                int a = (x - 1) * 3, b = (x + 1) * 3;
+                int d = Math.Max(Math.Abs(row[a] - row[b]), Math.Max(Math.Abs(row[a + 1] - row[b + 1]), Math.Abs(row[a + 2] - row[b + 2])));
+                difference[y * w + x] = (byte)d;
+            }
+        }
+        int needed = (int)Math.Ceiling(h * RowsNeeded), margin = Math.Max(2, (int)Math.Round(h * Margin)), start = -1;
+        for (int x = 1; x < w; x++)
+        {
+            int rows = 0, above = 0, below = 0;
+            if (x < w - 1)
+                for (int y = 0; y < h; y++)
+                    if (difference[y * w + x] >= LeastContrast)
+                    {
+                        rows++;
+                        if (y < margin)
+                            above++;
+                        else if (y >= h - margin)
+                            below++;
+                    }
+            bool edge = rows >= needed && above >= margin - 1 && below >= margin - 1;
+            if (edge && start < 0)
+                start = x;
+            else if (!edge && start >= 0)
+            {
+                if (edges.Count > 0 && start - edges[^1].Item2 <= 3)
+                    edges[^1] = (edges[^1].Item1, x - 1);
+                else
+                    edges.Add((start, x - 1));
+                start = -1;
+            }
+        }
+        return edges;
+    }
+}

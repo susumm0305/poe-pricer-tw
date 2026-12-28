@@ -20,4 +20,10 @@
          restores in locked mode as well. A plain build stays framework-dependent. -->
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
+
+  <!-- 繁中版自己的版本；上面的 Version 是合併進來的原版版本，同步上游時不必改這裡。 -->
+  <PropertyGroup>
+    <UpstreamVersion>$(Version)</UpstreamVersion>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
 </Project>

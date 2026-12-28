@@ -18,7 +18,7 @@ public static class WindowPicture
     public static BitmapSource Of(MainWindow window, int tab, double room = double.PositiveInfinity)
     {
         var tabs = (TabControl)window.FindName("tabs");
-        tabs.SelectedIndex = 0;
+        tabs.SelectedItem = window.FindName("settingsTab");
         window.FixSize();
         var content = (FrameworkElement)window.Content;
         window.Content = null;

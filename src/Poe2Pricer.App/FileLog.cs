@@ -12,11 +12,15 @@ public static class FileLog
 
     public static string Place => File_;
 
+    // The running diagnosis takes the lines along (DiagnosticControl).
+    public static Action<string>? Listener { get; set; }
+
     // Once per run, before the first line: a log grown too large is put aside (LogFile).
     private static bool begun;
 
     public static void Write(string text)
     {
+        Listener?.Invoke(text);
         try
         {
             lock (Gate)

@@ -46,7 +46,18 @@ public static partial class SearchRegex
 
     private static readonly Wording English = new(Labels, Pool, m => m.Text), German = new(LabelsDe, PoolDe, m => m.De ?? m.Text);
 
-    private static Wording In(string language) => language == GameLanguage.German ? German : English;
+    // The Traditional Chinese client: the same labels in the same order, from the game files.
+    public static readonly string[] LabelsZh =
+    [
+        "換界石（階級 #）", $"{PanelTexts.Label("revives")}: #", $"{PanelTexts.Label("itemRarity")}: +#%", $"{PanelTexts.Label("packSize")}: +#%", $"{PanelTexts.Label("monsterRarity")}: +#%",
+        $"{PanelTexts.Label("effectiveness")}: +#%", $"{PanelTexts.Label("dropChance")}: +#%", PanelTexts.Label("corrupted"), PanelTexts.Label("usedInDevice"),
+    ];
+
+    public static IReadOnlyList<string> PoolZh { get; } = [.. LabelsZh, .. WaystoneMods.All.Select(m => m.Zh ?? m.Text)];
+
+    private static readonly Wording Chinese = new(LabelsZh, PoolZh, m => m.Zh ?? m.Text);
+
+    private static Wording In(string language) => language switch { GameLanguage.German => German, GameLanguage.Chinese => Chinese, _ => English };
 
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
@@ -63,7 +74,7 @@ public static partial class SearchRegex
         // lines in a mixed tab too (review before 1.2.0). A minimum above the maximum counts as
         // the other way round.
         int low = profile.TierMin ?? 1, high = profile.TierMax ?? 16;
-        terms.Add(Quote(NumberAnchor(w.Labels[0], w.Pool) + Range(Math.Min(low, high), Math.Max(low, high)) + @"\)"));
+        terms.Add(Quote(NumberAnchor(w.Labels[0], w.Pool) + Range(Math.Min(low, high), Math.Max(low, high)) + Escape(w.Labels[0][^1..])));
         if (profile.RevivesMin is not null || profile.RevivesMax is not null)
             terms.Add(Quote(NumberAnchor(w.Labels[1], w.Pool) + Range(profile.RevivesMin ?? 0, profile.RevivesMax ?? 9) + "$"));
         foreach (var (label, minimum) in Summary(w.Labels, profile.ItemRarity, profile.PackSize, profile.MonsterRarity, profile.Effectiveness, profile.DropChance))
@@ -90,7 +101,8 @@ public static partial class SearchRegex
     {
         int hash = label.IndexOf('#');
         string before = hash > 0 && !char.IsDigit(label[hash - 1]) ? Escape(label[hash - 1].ToString()) : "";
-        return Fragment(label, pool) + ".*" + before;
+        // Whether the Chinese client sets a space between the colon and the number is not known.
+        return Fragment(label, pool) + ".*" + (PanelTexts.Chinese(label) ? @"\D" : before);
     }
 
     // ---- Number classes -------------------------------------------------------------------

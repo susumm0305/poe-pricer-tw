@@ -25,12 +25,19 @@ public static class TabletSearch
     public static IReadOnlyList<string> PoolDe { get; } =
         [.. LabelsDe, .. TabletMods.Kinds.Select(k => k.De ?? k.Name), .. TabletMods.Kinds.Select(k => (k.ImplicitDe ?? k.Implicit)[0]), .. TabletMods.All.Select(m => m.De ?? m.Text)];
 
-    private sealed record Wording(string[] Labels, IReadOnlyList<string> Pool, Func<TabletKind, string> Kind, Func<TabletKind, string> Implicit, Func<TabletMod, string> Text, string Uses);
+    private sealed record Wording(string[] Labels, IReadOnlyList<string> Pool, Func<TabletKind, string> Kind, Func<TabletKind, string> Implicit, Func<TabletMod, string> Text, string Uses, string BeforeUses = "^");
 
     private static readonly Wording English = new(Labels, Pool, k => k.Name, k => k.Implicit[0], m => m.Text, " use"),
         German = new(LabelsDe, PoolDe, k => k.De ?? k.Name, k => (k.ImplicitDe ?? k.Implicit)[0], m => m.De ?? m.Text, " Nutz");
 
-    private static Wording In(string language) => language == GameLanguage.German ? German : English;
+    public static readonly string[] LabelsZh = ["碑牌", "碑牌: 物品等級 #", "剩餘#次使用次數", PanelTexts.Label("usedInTablet")];
+
+    public static IReadOnlyList<string> PoolZh { get; } =
+        [.. LabelsZh, .. TabletMods.Kinds.Select(k => k.Zh ?? k.Name), .. TabletMods.Kinds.Select(k => k.ImplicitZh), .. TabletMods.All.Select(m => m.Zh ?? m.Text)];
+
+    private static readonly Wording Chinese = new(LabelsZh, PoolZh, k => k.Zh ?? k.Name, k => k.ImplicitZh, m => m.Zh ?? m.Text, "次", "剩餘");
+
+    private static Wording In(string language) => language switch { GameLanguage.German => German, GameLanguage.Chinese => Chinese, _ => English };
 
     public static string Build(TabletProfile profile) => Build(profile, GameLanguage.English);
 
@@ -42,7 +49,7 @@ public static class TabletSearch
         if (profile.KindOf() is { } kind)
             terms.Add(SearchRegex.Quote(w.Kind(kind)));
         if (profile.UsesMin is { } uses)
-            terms.Add(SearchRegex.Quote("^" + SearchRegex.AtLeast(uses, 10) + w.Uses));
+            terms.Add(SearchRegex.Quote(w.BeforeUses + SearchRegex.AtLeast(uses, 10) + w.Uses));
         var paired = profile.Groups.Paired();
         terms.AddRange(profile.Groups.SearchTerms((r, withMinimum) => r.Mod is { } mod ? Pattern(mod, withMinimum ? r.Min : null, w, withTwin: !paired.Contains(r)) : null));
         return string.Join(" ", terms);

@@ -11,6 +11,11 @@ namespace Poe2Pricer.Core.Tablets;
 // ("Abgrund-Tafel", "# Nutzungen übrig"); Name stays the kind's name everywhere else.
 public sealed record TabletKind(string Name, string Tag, string[] Implicit, string? De = null, string[]? ImplicitDe = null)
 {
+    public string? Zh { get; } = PanelTexts.Kind(Name);
+
+    public string ImplicitZh { get; } = PanelTexts.Implicit(Implicit[0]) ?? Implicit[0];
+
+
     public override string ToString() => Name;
 }
 
@@ -25,6 +30,11 @@ public sealed record TabletMod(string Kind, string? Tablet, string Text, string 
 
     // The line as the German client writes it (WaystoneMod.KeyDe).
     public string KeyDe { get; } = WaystoneMods.KeyOf(De ?? Text);
+
+    // The line as the Traditional Chinese client writes it.
+    public string? Zh { get; } = PanelTexts.Tablet(Text);
+
+    public string KeyZh { get; } = WaystoneMods.KeyOf(PanelTexts.Tablet(Text) ?? Text);
 
     // The same thing said twice: a generic prefix ("Map contains an additional Essence") and
     // an Overseer suffix ("Map contains # additional Essences") have different stats and
@@ -105,6 +115,8 @@ public static partial class TabletMods
     {
         if (Title().Match(line) is { Success: true } m)
             return Kinds.FirstOrDefault(k => k.Name.StartsWith(m.Groups[1].Value, StringComparison.OrdinalIgnoreCase));
+        if (PanelTexts.Chinese(line) && PanelTexts.Key(line) is var key)
+            return Kinds.FirstOrDefault(k => k.Zh is { } zh && key.Contains(PanelTexts.Key(zh), StringComparison.Ordinal));
         foreach (Match german in GermanTitle().Matches(line))
         {
             string word = WaystoneMods.KeyOf(german.Groups[1].Value);
@@ -119,7 +131,7 @@ public static partial class TabletMods
     // The mod of this kind an OCR line stands for, as WaystoneMods.Match: nearest key within
     // the tolerance, letters only.
     public static (TabletMod Mod, int Distance)? Match(string line, TabletKind kind) =>
-        WaystoneMods.Nearest(WaystoneMods.KeyOf(line), For(kind), m => [m.Key, m.KeyDe]);
+        WaystoneMods.Nearest(WaystoneMods.KeyOf(line), For(kind), m => [m.Key, m.KeyDe, m.KeyZh]);
 
     [GeneratedRegex(@"\b(Abyss|Breach|Delirium|Expedition|Irradiated|Overseer|Ritual|Temple)\W{1,3}Tablet\b", RegexOptions.IgnoreCase)]
     private static partial Regex Title();

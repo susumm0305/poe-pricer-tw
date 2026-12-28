@@ -35,13 +35,27 @@ public sealed class GameConfig
 
     // Where the game keeps the file: the user's documents folder, wherever Windows has it (it
     // may be moved to OneDrive or another drive).
-    public static string StandardFile =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Path of Exile 2", "poe2_production_Config.ini");
+    public static string StandardFile => StandardFileOf(GameId.Poe2);
+
+    public static string StandardFileOf(GameId game) =>
+        game == GameId.Poe1
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Path of Exile", "production_Config.ini")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Path of Exile 2", "poe2_production_Config.ini");
+
+    private readonly GameId game;
 
     // file: where the user says the file lies (Settings.GameConfigFile); empty: the standard place.
-    public GameConfig(string? file = null) => this.file = Resolve(file);
+    public GameConfig(string? file = null, GameId game = GameId.Poe2)
+    {
+        this.game = game;
+        this.file = Resolve(file);
+    }
 
-    private static string Resolve(string? file) => string.IsNullOrWhiteSpace(file) ? StandardFile : file;
+    private string Resolve(string? file) => string.IsNullOrWhiteSpace(file) ? StandardFileOf(game) : file;
+
+    // The language the user says the client runs in (Settings.ClientLanguage); null: as the
+    // game's file says.
+    public string? Told { get; set; }
 
     public string File
     {
@@ -104,7 +118,7 @@ public sealed class GameConfig
             lock (gate)
             {
                 Look();
-                return language;
+                return Told ?? language;
             }
         }
     }
@@ -119,7 +133,7 @@ public sealed class GameConfig
             lock (gate)
             {
                 Look();
-                return clientLanguage;
+                return Told ?? clientLanguage;
             }
         }
     }
@@ -133,7 +147,7 @@ public sealed class GameConfig
             lock (gate)
             {
                 Look();
-                return (stamp is not null, clientLanguage);
+                return (stamp is not null, Told ?? clientLanguage);
             }
         }
     }
@@ -238,7 +252,7 @@ public sealed class GameConfig
             if (text.StartsWith('['))
                 inSection = text.Equals(LanguageSection, StringComparison.OrdinalIgnoreCase);
             else if (inSection && text.Split('=', 2) is [var name, var value] && name.Trim() == LanguageEntry)
-                return value.Trim() is { Length: > 0 } named ? named : GameLanguage.English;
+                return value.Trim() is { Length: > 0 } named ? (GameLanguage.Known(named) == GameLanguage.Chinese ? GameLanguage.Chinese : named) : GameLanguage.English;
         }
         return GameLanguage.English;
     }

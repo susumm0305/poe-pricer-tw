@@ -7,6 +7,9 @@ using Rect = System.Windows.Rect;
 using Poe2Pricer.Core;
 using Poe2Pricer.Core.Market;
 using Poe2Pricer.Core.Runes;
+using PoeTw.Core.Data;
+using PoeTw.Core.Ground;
+using PoeTw.Core.Ocr;
 using Poe2Pricer.Ui.ViewModels;
 using Poe2Pricer.Ui.Views;
 
@@ -27,7 +30,25 @@ public static class Program
 {
     // Only one instance: a second start brings the running one's window to the front and
     // quits; two instances would both take the key and draw two overlays.
-    private const string InstanceName = "poe2pricer.single-instance";
+    private const string InstanceName = "poe-pricer-tw.single-instance";
+    // What Run gives when the program is to be started again (settings restored or reset).
+    private const int Restart = 77;
+
+    // Uninstalled means nothing is left behind: the entry in the autostart, and the program's own
+    // folder with settings, prices, names and recordings (an update does not come through here).
+    private static void Uninstalled()
+    {
+        Autostart.Windows().Apply(false, "");
+        try
+        {
+            if (Path.GetFileName(Settings.Folder) == AppInfo.FolderName && Directory.Exists(Settings.Folder))
+                Directory.Delete(Settings.Folder, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A file still open stays; the setup must not fail over it.
+        }
+    }
 
     [STAThread]
     public static int Main(string[] args)
@@ -37,9 +58,10 @@ public static class Program
         // that starts the program with Windows goes too. A version downloaded but not installed
         // (the click's restart failed, the process was ended) is not installed at the next start
         // by itself: nothing is installed without a click (review before 1.2.0).
-        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).OnBeforeUninstallFastCallback(_ => Autostart.Windows().Apply(false, "")).Run();
+        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).OnBeforeUninstallFastCallback(_ => Uninstalled()).Run();
         Mutex? single = null;
         EventWaitHandle? showRequest = null;
+        bool again = false;
         if (args.Length == 0)
         {
             single = new Mutex(true, InstanceName, out bool first);
@@ -62,6 +84,7 @@ public static class Program
         try
         {
             int code = Run(args, showRequest);
+            again = code == Restart;
             if (args.Length == 0)
                 FileLog.Write($"Ended with {code}");
             return code;
@@ -73,7 +96,7 @@ public static class Program
         catch (Exception e) when (args.Length == 0)
         {
             FileLog.Write("Error (start): " + e);
-            MessageBox.Show(Texts.Get("StartFailed", Texts.Shown(e), FileLog.Place), "poe2pricer", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Texts.Get("StartFailed", Texts.Shown(e), FileLog.Place), AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Error);
             return 1;
         }
         finally
@@ -81,6 +104,8 @@ public static class Program
             single?.ReleaseMutex();
             single?.Dispose();
             showRequest?.Dispose();
+            if (again && Environment.ProcessPath is { } program)
+                System.Diagnostics.Process.Start(program);
         }
     }
 
@@ -112,8 +137,18 @@ public static class Program
                 FileLog.Write($"Notice: not remembered ({e.Message})");
             }
         }
-        if (args.Length == 0 && !TextRecognition.Ensure())
+        var gameConfig = new GameConfig(settings.GameConfigFile) { Told = settings.ToldLanguage };
+        var gameConfigPoe1 = new GameConfig(null, GameId.Poe1) { Told = settings.ToldLanguage };
+        // The Windows text recognition reads English and German clients only; Chinese is read
+        // with the models shipped with the program. Without a settings file of a game nothing is
+        // known yet and nothing is asked for.
+        bool WindowsReads(GameConfig c) => (c.Found || c.Told is not null) && c.Language != GameLanguage.Chinese;
+        if (args.Length == 0 && WindowsReads(gameConfig) && !TextRecognition.Ensure())
             return 1;
+        // The official names of both games: shipped with the program, updated apart from it.
+        var names = new DataStore(Path.Combine(AppContext.BaseDirectory, "data", "tw"), Path.Combine(Settings.Folder, "names"), FileLog.Write);
+        GameNames.Use(names.Load(GameId.Poe2));
+        using var readers = new GroundReaders(OcrModels.Folder, names);
         var ui =Path.Combine(AppContext.BaseDirectory, "data", "ui");
         var rumourShapes = RumourShapes.Load(Path.Combine(Settings.Folder, "rumour-lines.json"));
         // Every rumour text of the game (built in, RumourTexts) in the game's hand: lines are
@@ -134,6 +169,7 @@ public static class Program
             }
         });
         using var pipeline = new Pipeline(settings.DataPath, ui, rumourShapes: rumourShapes);
+        pipeline.Titles.Chinese = readers;
         var catalog = pipeline.Recognizer.Catalog.Items.ToDictionary(i => i.Id);
         ImageSource? Orb(string id) =>
             catalog.TryGetValue(id, out var item) ? LabelLayer.LoadImage(Path.Combine(settings.DataPath, item.Image)) : null;
@@ -183,8 +219,7 @@ public static class Program
         // timing, which listings count at the trade site).
         var savedSettings = settings;
         var overlay = Overlays.Create(Orb("Divine_Orb"), Orb("Exalted_Orb"), Orb("Chaos_Orb"), () => savedSettings.ExtendedDiagnostics);
-        var gameConfig = new GameConfig(settings.GameConfigFile);
-        using var screen = new WindowsGameScreen(gameConfig);
+        using var screen = new WindowsGameScreen(gameConfig, gameConfigPoe1);
         using var prices = new NinjaPrices(settings);
         var rumourBook = RumourBook.LoadCached();
         // The trade site, asked for waystone prices with poe.ninja's rates for the currencies.
@@ -197,7 +232,10 @@ public static class Program
         // The game's explosives counter, for the chain's expedition boundaries (RuneChain.Complete).
         using var explosives = new ExplosivesReader(ui);
         FileLog.Write($"Rune chain: the explosives counter's digits are known for screens {string.Join(", ", explosives.DigitHeights)} px high (the controller block's line and the keyboard button's box)");
-        using var engine = new OverlayEngine(GameWindows.Standard(pipeline, trade, chain), screen, prices, () => rumourBook, settings, TimeProvider.System, FileLog.Write, chain, explosives);
+        using var ground = new Poe2Pricer.Core.Ground.GroundGameWindow(readers, () => prices.Ready, settings, TimeProvider.System);
+        var windows = GameWindows.Standard(pipeline, trade, chain, ground);
+        using var engine = new OverlayEngine(windows, screen, prices, () => rumourBook, settings, TimeProvider.System, FileLog.Write, chain, explosives);
+        using var input = new PlayerInput(app.Dispatcher);
         chain.Changed += engine.ChainChanged;
         using var chainTracker = new ChainTracker(chain, FileLog.Write);
         // A rumour panel read before the lines were drawn has lines without a name, and on a
@@ -211,8 +249,13 @@ public static class Program
         // not the one this release was tested with (AppInfo.TestedGameVersion; a hotfix letter
         // does not count) — a game update can change the windows the program reads. Closable;
         // closed once, it stays away for this version of the program.
+        string? gameVersion = null;
         chainTracker.GameVersion = version => app.Dispatcher.BeginInvoke(() =>
         {
+            gameVersion = version;
+            // The windows measured against a version are POE2's.
+            if (screen.Game != GameId.Poe2)
+                return;
             FileLog.Write($"Game version: {version} (this release was tested with {Poe2Pricer.Core.AppInfo.TestedGameVersion})");
             model.Warn("gameversion", Poe2Pricer.Core.AppInfo.SameGamePatch(version, Poe2Pricer.Core.AppInfo.TestedGameVersion) ? null : new Poe2Pricer.Core.Told("GameVersionDiffers", version, Poe2Pricer.Core.AppInfo.TestedGameVersion), hint: "gameversion");
         });
@@ -222,6 +265,7 @@ public static class Program
         void ApplyCapture(Settings s)
         {
             screen.GameWindowOnly = s.CaptureGameWindow;
+            screen.KeepCapturing = s.AutomaticReading;
             overlay.ExcludeFromCapture(!s.CaptureGameWindow || screen.FellBack);
         }
         ApplyCapture(settings);
@@ -305,19 +349,24 @@ public static class Program
         // The league list comes from the cache or a single request, in the background: the
         // window does not wait for it, and a list that failed is asked for again with the next
         // price load. UI thread.
-        bool leaguesKnown = false, leaguesLoading = false;
+        // Asked again after an hour: a new league starts while the program runs.
+        DateTimeOffset leaguesKnown = DateTimeOffset.MinValue, leaguesAsked = leaguesKnown;
+        bool leaguesLoading = false;
         void LoadLeagues()
         {
-            if (leaguesKnown || leaguesLoading)
+            if (leaguesLoading || DateTimeOffset.UtcNow - leaguesKnown < TimeSpan.FromHours(1))
                 return;
             leaguesLoading = true;
+            leaguesAsked = DateTimeOffset.UtcNow;
             _ = Task.Run(async () =>
             {
-                string[] found = [];
+                string[] found = [], poe1 = [];
                 try
                 {
                     using var ninja = new NinjaClient();
+                    using var ninjaPoe1 = new NinjaClient(game: GameId.Poe1);
                     found = await ninja.LeaguesAsync();
+                    poe1 = await ninjaPoe1.LeaguesAsync();
                 }
                 // Whatever goes wrong — no net, or an answer that is no list of leagues — the
                 // list is asked for again with the next load; "loading" must not stay set
@@ -329,10 +378,12 @@ public static class Program
                 _ = app.Dispatcher.BeginInvoke(() =>
                 {
                     leaguesLoading = false;
-                    if (found.Length == 0)
-                        return;
-                    leaguesKnown = true;
-                    model.Settings.SetLeagues(found);
+                    if (found.Length > 0)
+                        model.Settings.SetLeagues(found);
+                    if (poe1.Length > 0)
+                        model.Tool.SetLeaguesPoe1(poe1);
+                    if (found.Length > 0 && poe1.Length > 0)
+                        leaguesKnown = DateTimeOffset.UtcNow;
                 });
             });
         }
@@ -378,11 +429,40 @@ public static class Program
         // The gamepad's cancel button, read like Esc, and its confirm button (GamepadWatch).
         using var pad = new GamepadWatch { Active = () => screen.InFront, Cancel = () => engine.Escaped("the gamepad's cancel button"), Confirm = () => engine.Confirmed("the gamepad's confirm button"), Log = FileLog.Write };
         engine.GamepadReadable = () => pad.Readable;
+        engine.WatchPlayer = () =>
+        {
+            pad.Used();
+            input.Watch();
+        };
+        engine.PlayerActed = () => pad.Used() | input.Acted();
         using var foreground = new ForegroundWatcher();
         foreground.Changed += engine.ForegroundChanged;
+        // The diagnosis of the first tab: started and stopped by the user, written on this
+        // computer only.
+        using var diagnosis = new DiagnosticControl(engine, ground, screen, () => new System.Text.Json.Nodes.JsonObject
+        {
+            ["program"] = AppInfo.NameAndVersion,
+            ["windows"] = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+            ["processors"] = Environment.ProcessorCount,
+            ["game"] = screen.Running ? screen.Game.Code() : null,
+            ["gameVersion"] = gameVersion,
+            ["language"] = (screen.Game == GameId.Poe1 ? gameConfigPoe1 : gameConfig).Language,
+            ["popupSize"] = (screen.Game == GameId.Poe1 ? gameConfigPoe1 : gameConfig).PopupSize,
+            ["textSize"] = (screen.Game == GameId.Poe1 ? gameConfigPoe1 : gameConfig).TextSize,
+            ["league"] = prices.Ready?.League,
+            ["pricesAt"] = prices.Ready?.Market?.Newest?.ToString("o"),
+            ["names"] = names.Load(screen.Game).Patch,
+            ["settings"] = System.Text.Json.JsonSerializer.SerializeToNode(new { savedSettings.AutomaticReading, savedSettings.Performance, savedSettings.GroundPrices, savedSettings.HoverPrices, savedSettings.GroundMinimum, savedSettings.GroundMinimumUnit, savedSettings.GroundFontSize, savedSettings.CaptureGameWindow }),
+        }, () => savedSettings.AutomaticReading);
         void Bind(Settings s)
         {
             keys.Clear();
+            if (diagnosis.Running)
+                keys.Bind(s.ReportKey, () =>
+                {
+                    diagnosis.Problem();
+                    tray.Notify(Texts.Get("ToolProblemSaved"));
+                });
             keys.Bind(s.ToggleKey, engine.Toggle);
             keys.Bind(s.DiagnoseKey, () => engine.Diagnose(diagnosticsFolder));
             if (s.ExactKey.Length > 0)
@@ -504,7 +584,9 @@ public static class Program
         model.Settings.Saved += s =>
         {
             Texts.Language = s.Language;
+            savedSettings = s;
             gameConfig.Use(s.GameConfigFile);
+            gameConfig.Told = gameConfigPoe1.Told = s.ToldLanguage;
             engine.Apply(s);
             ApplyCapture(s);
             Bind(s);
@@ -635,15 +717,16 @@ public static class Program
         void CheckGameConfig()
         {
             // One reading of the file for all of it: the game may rewrite it between two.
-            var (found, client) = gameConfig.FoundAndClientLanguage;
+            var config = screen.Game == GameId.Poe1 ? gameConfigPoe1 : gameConfig;
+            var (found, client) = config.FoundAndClientLanguage;
             string language = GameLanguage.Known(client);
             // The search texts in the words of the client (it may have been switched since).
-            model.Waystones.GameLanguage = model.Tablets.GameLanguage = language;
+            model.Waystones.GameLanguage = model.Tablets.GameLanguage = gameConfig.Language;
             bool missing = !found;
             if (missing && !toldNotFound)
-                Warn(new("GameSettingsNotFound", gameConfig.File));
+                Warn(new("GameSettingsNotFound", config.File));
             toldNotFound = missing;
-            model.Warn("gameconfig", missing ? new("GameSettingsNotFound", gameConfig.File) : null);
+            model.Warn("gameconfig", missing ? new("GameSettingsNotFound", config.File) : null);
             bool supported = language == client;
             if (!supported && client != toldLanguage)
                 Warn(new("GameLanguageNotRead", client));
@@ -691,6 +774,193 @@ public static class Program
         // The key's name is in the window's language ("Alt+Umschalt+F"): told again on a switch.
         Texts.Changed += CheckTextSize;
         engine.Draw += _ => app.Dispatcher.BeginInvoke(CheckTextSize);
+        // The other of the two games is played now: its names, its prices, its leagues; nothing
+        // of the one before stays on the screen. Told on a thread of the screen's own.
+        void Played(GameId game)
+        {
+            FileLog.Write($"Game: {game.Shown()}");
+            GameNames.Use(names.Load(game));
+            if (prices.Apply(savedSettings, game))
+            {
+                Status(Texts.Get("LoadingPrices"));
+                Report(prices.GetAsync());
+            }
+            engine.GameChanged();
+            app.Dispatcher.BeginInvoke(() =>
+            {
+                CheckGameConfig();
+                CheckTextSize();
+                ShowState();
+            });
+        }
+        screen.GameSwitched += Played;
+        if (screen.Game != GameId.Poe2)
+            Played(screen.Game);
+        // A window the game drew differently than known failed several times: only that one rests.
+        windows.Paused += profile => app.Dispatcher.BeginInvoke(() => Lasting("paused " + profile.Name, new("FeaturePaused", new Poe2Pricer.Core.Told(profile.Auto.Label))));
+        // The first tab: what is played, which league, how old the prices and the names are.
+        void ShowState()
+        {
+            var book = prices.Ready;
+            string played = Texts.Get(screen.Running ? "ToolGameRunning" : "ToolGameNotRunning", screen.Game.Shown());
+            string priced = book is null ? Texts.Get("ToolNoPrices")
+                : Texts.Get("ToolPrices", book.League, book.Count, book.Market?.Newest is { } at ? at.ToLocalTime().ToString("MM/dd HH:mm") : "—");
+            string named = Texts.Get("ToolNames", names.Load(GameId.Poe1).Patch, names.Load(GameId.Poe2).Patch);
+            model.Tool.State = played + "\n" + priced + "\n" + named;
+            model.Tool.Diagnosis = diagnosis is { Running: true, Started: { } since }
+                ? Texts.Get("ToolDiagnosisRunning", (int)(DateTimeOffset.UtcNow - since).TotalMinutes, diagnosis.Summary?.Readings ?? 0, Poe2Pricer.Ui.HotKey.Shown(savedSettings.ReportKey))
+                : model.Tool.Diagnosis;
+        }
+        var clock = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        clock.Tick += (_, _) => ShowState();
+        clock.Start();
+        ShowState();
+        // The names, apart from the program: at the start and twice a day. asked: the button.
+        DateTimeOffset namesAsked = DateTimeOffset.MinValue;
+        void UpdateNames(bool asked)
+        {
+            namesAsked = DateTimeOffset.UtcNow;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var http = new System.Net.Http.HttpClient(Poe2Pricer.Core.Market.Connecting.Handler()) { Timeout = TimeSpan.FromSeconds(60) };
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
+                    var updated = await names.UpdateAsync(http);
+                    if (updated.Count > 0)
+                        Done(Texts.Get("ToolDataUpdated", string.Join("、", updated.Select(g => $"{g.Shown()} {names.Load(g).Patch}"))));
+                    else if (asked)
+                        Done(Texts.Get("ToolDataCurrent"));
+                }
+                catch (Exception e)
+                {
+                    FileLog.Write("Names not updated: " + e.Message + Causes.Of(e));
+                    if (asked)
+                        Failed(Texts.Get("ToolDataFailed", e.Message));
+                }
+            });
+        }
+        names.Changed += game =>
+        {
+            if (game == screen.Game)
+                GameNames.Use(names.Load(game));
+        };
+        clock.Tick += (_, _) =>
+        {
+            if (savedSettings.UpdateGameData && DateTimeOffset.UtcNow - namesAsked > TimeSpan.FromHours(12))
+                UpdateNames(asked: false);
+            if (DateTimeOffset.UtcNow - leaguesAsked > TimeSpan.FromHours(1))
+                LoadLeagues();
+        };
+        model.Tool.AskAutomatic = () => Poe2Pricer.Ui.Views.AskWindow.Ask(window, Texts.Get("AutomaticTitle"), Texts.Get("AutomaticText"), NoticeWidth, Texts.Get("AutomaticYes"), Texts.Get("Cancel")) == 0;
+        int result = 0;
+        // Started again with other settings: as after "Exit".
+        void StartAnew()
+        {
+            result = Restart;
+            app.Shutdown();
+        }
+        model.Tool.Act += what =>
+        {
+            try
+            {
+                switch (what)
+                {
+                    case "diagnosis-start":
+                        diagnosis.Start();
+                        model.Tool.Diagnosing = true;
+                        Bind(savedSettings);
+                        ShowState();
+                        break;
+                    case "diagnosis-stop":
+                        model.Tool.Diagnosis = Texts.Get("ToolDiagnosisPacking");
+                        _ = Task.Run(() =>
+                        {
+                            string? zip = null;
+                            string? failure = null;
+                            try
+                            {
+                                zip = diagnosis.Stop();
+                            }
+                            catch (Exception e)
+                            {
+                                FileLog.Write("Error (diagnosis): " + e);
+                                failure = e.Message;
+                            }
+                            app.Dispatcher.BeginInvoke(() =>
+                            {
+                                model.Tool.Diagnosing = false;
+                                Bind(savedSettings);
+                                model.Tool.Diagnosis = failure is not null ? Texts.Get("ToolDiagnosisFailed", failure) : zip is null ? "" : Texts.Get("ToolDiagnosisSaved", zip);
+                                if (zip is not null)
+                                    Explore("/select,\"" + zip + "\"");
+                            });
+                        });
+                        break;
+                    case "diagnosis-folder":
+                        Directory.CreateDirectory(DiagnosticControl.Folder);
+                        Explore("\"" + DiagnosticControl.Folder + "\"");
+                        break;
+                    case "diagnosis-clear":
+                        if (!diagnosis.Running && Poe2Pricer.Ui.Views.AskWindow.Ask(window, Texts.Get("ToolClear"), Texts.Get("ToolClearAsk"), Texts.Get("ToolClear"), Texts.Get("Cancel")) == 0)
+                            model.Tool.Diagnosis = Texts.Get("ToolCleared", PoeTw.Core.Diagnostics.SessionRecorder.Clear(DiagnosticControl.Folder, diagnosticsFolder));
+                        break;
+                    case "data-update":
+                        Status(Texts.Get("ToolDataChecking"));
+                        UpdateNames(asked: true);
+                        break;
+                    case "data-rollback":
+                        Done(names.RollBack(screen.Game) ? Texts.Get("ToolRolledBack", screen.Game.Shown(), names.Load(screen.Game).Patch) : Texts.Get("ToolNothingToRollBack", screen.Game.Shown()));
+                        break;
+                    case "settings-backup":
+                        var save = new Microsoft.Win32.SaveFileDialog { FileName = "poe-pricer-tw-settings.json", Filter = "JSON|*.json" };
+                        if (save.ShowDialog(window) == true)
+                        {
+                            Settings.LoadForSave().Save(save.FileName);
+                            Done(Texts.Get("ToolBackedUp", save.FileName));
+                        }
+                        break;
+                    case "settings-restore":
+                        var open = new Microsoft.Win32.OpenFileDialog { Filter = "JSON|*.json" };
+                        if (open.ShowDialog(window) == true)
+                        {
+                            // Read as settings first: a file that is none changes nothing.
+                            var restored = Settings.Load(open.FileName, out var problem);
+                            if (problem is not null)
+                            {
+                                Failed(problem.Shown);
+                                break;
+                            }
+                            (restored with { NoticeShown = true }).Save();
+                            StartAnew();
+                        }
+                        break;
+                    case "settings-reset":
+                        if (Poe2Pricer.Ui.Views.AskWindow.Ask(window, Texts.Get("ToolReset"), Texts.Get("ToolResetAsk"), Texts.Get("ToolReset"), Texts.Get("Cancel")) == 0)
+                        {
+                            new Settings { NoticeShown = true, Language = Texts.Language }.Save();
+                            StartAnew();
+                        }
+                        break;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                FileLog.Write($"Error ({what}): {e}");
+                Failed(e.Message);
+            }
+        };
+        void Explore(string arguments)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start("explorer.exe", arguments);
+            }
+            catch (System.ComponentModel.Win32Exception e)
+            {
+                Failed(e.Message);
+            }
+        }
         if (showRequest is not null)
         {
             var wait = new Thread(() =>
@@ -718,7 +988,8 @@ public static class Program
             window.Show();
         else
             tray.Notify(Texts.Get("RunningInTray", Poe2Pricer.Ui.HotKey.Shown(settings.ToggleKey)));
-        return app.Run();
+        app.Run();
+        return result;
     }
 
     // The profile prices of both tabs, asked as the program asks them (ProfilePrice in Main), and

@@ -1,0 +1,546 @@
+{
+ "source": "Grinding Gear Games, Path of Exile 2（tools/tw/panel_texts.py）",
+ "labels": {
+  "revives": "可用的復活數",
+  "itemRarity": "物品稀有度",
+  "packSize": "怪群大小",
+  "monsterRarity": "怪物稀有度",
+  "effectiveness": "怪物效能",
+  "dropChance": "換界石掉落機率",
+  "monsterLevel": "怪物等級",
+  "corrupted": "已汙染",
+  "unidentified": "未鑑定",
+  "usedInDevice": "可用於地圖裝置以進入地圖。每個換界石只能被使用一次。",
+  "usedInTablet": "可以使用於個人的地圖裝置來增加地圖的詞綴。",
+  "prefix": "前綴",
+  "suffix": "後綴",
+  "favours": "恩賜之物",
+  "islandRumours": "島嶼傳言"
+ },
+ "waystones": {
+  "#% increased Monster Damage": "增加#%怪物傷害",
+  "#% more Monster Life": "#%更多怪物生命",
+  "Monster Damage Penetrates #% Elemental Resistances": "怪物傷害穿透#%元素抗性",
+  "Monsters Break Armour equal to #% of Physical Damage dealt": "怪物破壞等同於#%造成物理傷害的護甲值",
+  "Monsters deal #% of Damage as Extra Chaos": "怪物造成等同於傷害#%的額外混沌傷害",
+  "Monsters deal #% of Damage as Extra Cold": "怪物造成等同於傷害#%的額外冰冷傷害",
+  "Monsters deal #% of Damage as Extra Fire": "怪物造成等同於傷害#%的額外火焰傷害",
+  "Monsters deal #% of Damage as Extra Lightning": "怪物造成等同於傷害#%的額外閃電傷害",
+  "Monsters have #% chance to inflict Bleeding on Hit": "怪物有#%機率在擊中時引起流血",
+  "Monsters have #% chance to Poison on Hit": "怪物有#%機率在擊中時造成中毒",
+  "Monsters have #% increased Accuracy Rating": "怪物增加#%命中值",
+  "Monsters have #% increased Attack, Cast and Movement Speed": "怪物增加#%攻擊、施放、移動速度",
+  "Monsters have #% increased Critical Hit Chance": "增加#%怪物的暴擊率",
+  "Monsters have +#% Critical Damage Bonus": "+#%怪物暴擊傷害加成",
+  "Monsters have #% increased Stun Buildup": "增加#%怪物的暈眩累積",
+  "#% less effect of Curses on Monsters": "怪物身上的詛咒具有#%更少效果",
+  "+#% Monster Elemental Resistances": "+#%怪物元素抗性",
+  "-#% maximum Player Resistances": "玩家-#%最大抗性",
+  "Area has patches of Chilled Ground": "區域會有多塊冰緩地面",
+  "Area has patches of Ignited Ground": "區域中有多個點燃地面",
+  "Area has patches of Shocked Ground": "區域會有多塊感電地面",
+  "Monster have #% increased Elemental Ailment Application": "怪物增加#%元素異常狀態施加",
+  "Monsters are Armoured": "怪物為裝甲的",
+  "Monsters are Evasive": "怪物為閃避的",
+  "Monsters gain #% of maximum Life as Extra maximum Energy Shield": "怪物獲得等同於#%最大生命的額外最大能量護盾",
+  "Monsters have #% increased Stun Threshold": "增加#%怪物的暈眩門檻",
+  "Monsters have #% increased Ailment Threshold": "增加#%怪物異常狀態門檻",
+  "Monsters take #% reduced Extra Damage from Critical Hits": "怪物遭暴擊時，減少#%承受的額外傷害",
+  "Players are periodically Cursed with Elemental Weakness": "玩家正在持續被元素要害詛咒",
+  "Players are periodically Cursed with Enfeeble": "玩家正在持續被衰弱詛咒",
+  "Players are periodically Cursed with Temporal Chains": "玩家正在持續被時空鎖鏈詛咒",
+  "Players gain #% reduced Flask Charges": "減少#%玩家獲得的藥劑充能",
+  "Players have #% less Cooldown Recovery Rate": "玩家有#%更少冷卻時間恢復率",
+  "Players have #% less Recovery Rate of Life and Energy Shield": "玩家擁有#%更少生命和能量護盾恢復率"
+ },
+ "tablets": {
+  "#% increased Experience gain in Map": "增加#%地圖內所獲取的經驗量",
+  "#% increased Gold found in Map": "增加#%地圖內所獲取的金幣數量",
+  "#% increased Pack Size in Map": "增加#%地圖內的怪物群大小",
+  "#% increased Rarity of Items found in Map": "增加#%地圖內找到的物品稀有度",
+  "Map contains # additional Azmeri Spirit": "地圖內含有#個額外阿茲莫里魂靈",
+  "Map contains # additional Rare Chests": "地圖內含有額外的#個稀有箱子",
+  "Map contains an additional Essence": "地圖內含有額外的一個精髓",
+  "Map contains an additional Summoning Circle": "地圖內含有額外的一個召喚法陣",
+  "Map has #% increased Magic Monsters": "增加#%地圖含有的魔法怪物",
+  "Map has #% increased Monster Rarity": "地圖增加#%怪物稀有度",
+  "Map has #% increased number of Rare Monsters": "增加#%地圖含有的稀有怪物數量",
+  "Map is inhabited by # additional Rogue Exile": "地圖內含有#名額外盜賊流亡者",
+  "Monsters have #% increased Effectiveness": "增加#%怪物的效用",
+  "#% increased Quantity of Waystones found in Map": "增加#%地圖內找到的換界石數量",
+  "Map contains an additional Shrine": "地圖內含有額外的一個神殿",
+  "Map contains an additional Strongbox": "地圖內含有額外的一個保險箱",
+  "Map has # additional random Modifier": "地圖有#個額外變動詞綴",
+  "Map has #% increased chance to contain a Summoning Circle": "增加#%地圖內有含有召喚法陣的機率",
+  "Map has #% increased chance to contain Azmeri Spirits": "增加#%地圖內有含有阿茲莫里魂靈的機率",
+  "Map has #% increased chance to contain Essences": "增加#%地圖內含有精髓的機率",
+  "Map has #% increased chance to contain Rogue Exiles": "增加#%地圖內含有盜賊流亡者的機率",
+  "Map has #% increased chance to contain Shrines": "增加#%地圖內含有神殿的機率",
+  "Map has #% increased chance to contain Strongboxes": "增加#%地圖內有含有保險箱的機率",
+  "Unique Monsters have # additional Rare Modifier": "傳奇怪物會擁有#個額外的詞綴",
+  "# additional Rare Monsters are spawned from Abysses in Map": "地圖內的深淵生成#隻額外稀有怪物",
+  "#% increased chance for Abyssal monsters in Map to have Abyssal Modifiers": "地圖內的深淵怪物增加#%擁有深淵詞綴的機率",
+  "#% increased chance for Desecrated Currency from Abysses in Map": "增加#%來自地圖內深淵的褻瀆通貨掉落機率",
+  "Abyss Pits in Map are twice as likely to have Rewards": "地圖內的深淵坑洞有兩倍機率含有獎勵",
+  "Abyssal Monsters have #% increased Effectiveness for each closed Pit, up to 100%": "每有一個已關閉的坑洞，增加#%深淵怪物效用，最多100%",
+  "Abysses in Map have #% increased chance to lead to an Abyssal Depths": "地圖內的深淵增加有#%機率前往無盡深淵",
+  "Abysses in Map spawn #% increased Monsters": "增加#%地圖內的深淵生成的怪物數量",
+  "Map contains an additional Abyss": "地圖內含有額外一道深淵",
+  "Map has #% chance to contain four additional Abysses": "地圖有#%機率包含4道額外深淵",
+  "#% increased Effectiveness of Rare Breach Monsters in Map": "增加#%地圖內稀有裂痕怪物的效用",
+  "#% increased Quantity of Hiveblood found in Map": "增加#%地圖內找到的巢裔之血數量",
+  "#% increased Quantity of Wombgifts found in Map": "增加#%地圖內找到的胎贈數量",
+  "Breaches in Map have #% increased Pack Size": "增加#%地圖內裂痕的怪物群大小",
+  "Unstable Breaches in Map have #% increased chance to contain Vruun, Marshal of Xesht": "增加#%地圖內的不穩定裂痕含有烈許的統領．弗倫的機率",
+  "Unstable Breaches in Map spawn # additional Rare Monsters when Stabilised": "地圖內的不穩定裂痕會在穩定後生成#名額外稀有怪物]",
+  "Wombgifts have #% chance to drop one Level higher in Map": "地圖內有#%機率掉落高一等級的胎贈",
+  "#% increased Stack size of Simulacrum Splinters found in Map": "增加#%地圖內掉落的幻像斷片數量",
+  "Delirium Encounters in Map are #% more likely to spawn Unique Bosses": "地圖內的譫妄有#%更多機率生成傳奇頭目",
+  "Delirium Fog in Map applies #% increased Deliriousness to Players": "地圖中的譫妄會增加#%玩家的譫妄程度",
+  "Delirium Fog in Map dissipates #% slower": "減少#%地圖內的譫妄迷霧消散速度",
+  "Delirium Fog in Map lasts # additional seconds before dissipating": "地圖內含有的譫妄迷霧會在消散前額外持續#秒",
+  "Delirium Fog in Map spawns #% increased Fracturing Mirrors": "增加#%地圖內的譫妄生成破碎之鏡",
+  "Delirium Fog in Map spawns #% increased Mirror Shards": "地圖中的譫妄迷霧增加#%裂鏡碎片的生成量",
+  "Delirium Monsters in Map have #% increased Pack Size": "增加#%地圖內的譫妄怪物怪物群大小",
+  "Slaying Rare Monsters in Map pauses the Delirium Mirror Timer for # seconds": "地圖內的譫妄迷霧在擊殺稀有怪物時會暫停#秒",
+  "#% increased Expedition Explosive Area of Effect in Map": "增加#%地圖中探險炸藥的範圍效果",
+  "#% increased Expedition Monster Rarity in Map": "增加#%地圖中的探險怪物稀有度",
+  "#% increased Quantity of Expedition Logbooks dropped by Runic Monsters in Map": "增加#%地圖中的符文怪物所掉落的探險日誌數量",
+  "Expeditions contain # Additional Bosses encased in ice in Map": "地圖中的探險含有#個額外封存於冰霜中的頭目",
+  "Expeditions contain # Additional Verisium Sentries in Map": "地圖中的探險含有#個額外維里西姆守望",
+  "Expeditions contain # buried Strongboxes in Map": "地圖中的探險含有#個埋藏的保險箱",
+  "Expeditions contain # Vaal Relics in Map": "地圖中的探險含有#個瓦爾遺物",
+  "Expeditions have +#% Surpassing chance to contain an additional Verisium Remnant": "探險擁有+#%滿溢機率含有額外一個維里西姆遺物",
+  "Expeditions have +#% Surpassing chance to Duplicate Runic Monsters in Map": "探險擁有+#%滿溢機率複製地圖中的符文怪物",
+  "Map contains #% increased number of Runic Monster Markers": "增加#%地圖內含有的符文怪物印記的數量",
+  "Monsters from Verisium Remnants drop #% increased Verisium": "增加#%維里西姆遺物怪物掉落的維里西姆",
+  "The first # unearthed Runic Monsters will be Rare Monsters in Map": "地圖中前#名出土的符文怪物會是稀有怪物",
+  "Verisium Remnants have +#% chance to add an additional Runic Modifier in Map": "地圖中的維里西姆遺物擁有+#%機率添加一條額外符文詞綴",
+  "#% increased Quantity of Items dropped by Map Bosses": "增加#%地圖頭目的掉落物品數量",
+  "#% increased Quantity of Waystones dropped by Map Bosses": "增加#%地圖頭目掉落的換界石數量",
+  "#% increased Rarity of Items dropped by Map Bosses": "增加#%地圖頭目掉落物品的稀有度",
+  "Map Bosses grant #% increased Experience": "增加#%地圖頭目賦予的經驗",
+  "Map contains # additional Azmeri Spirits": "地圖內含有額外的#個阿茲莫里魂靈",
+  "Map contains # additional Essences": "地圖內含有額外的#個精髓",
+  "Map contains # additional Shrines": "地圖內含有額外的#個神殿",
+  "Map contains # additional Strongboxes": "地圖內含有額外的#個保險箱",
+  "Deferring Favours at Ritual Altars in Map costs #% reduced Tribute": "減少#%地圖內的祭祀神壇所需的貢禮數量",
+  "Favours Deferred at Ritual Altars in Map reappear #% sooner": "地圖內的祭祀神壇所延遲的恩惠之物出現速度加快#%",
+  "Favours Rerolled at Ritual Altars in Map have #% chance to cost no Tribute": "地圖內的祭祀神壇有#%機率不消耗貢禮",
+  "Monsters Sacrificed at Ritual Altars in Map grant #% increased Tribute": "增加#%區域中被獻祭至祭祀神壇的怪物所賦予的貢禮",
+  "Rerolling Favours at Ritual Altars in Map costs #% reduced Tribute": "減少#%地圖內的祭祀神壇重骰所需的貢禮數量",
+  "Revived Monsters from Ritual Altars in Map have #% increased chance to be Magic": "地圖內的祭祀神壇所復活的怪物增加#%為魔法怪物的機率",
+  "Revived Monsters from Ritual Altars in Map have #% increased chance to be Rare": "地圖內的祭祀神壇所復活的怪物增加#%為稀有怪物的機率",
+  "Ritual Altars in Map allow rerolling Favours # additional times": "地圖內的祭祀神壇可以額外重骰#次",
+  "Ritual Favours in Map have #% increased chance to be Omens": "增加#%地圖內的祭祀神壇獎勵為預兆的機率",
+  "# extra pack of Monsters around Vaal Beacons in Map": "地圖內的瓦爾烽塔周遭擁有額外#群怪物",
+  "#% chance for an extra packs of Monsters around Vaal Beacons in Map": "有#%機率擁有一群額外怪物在地圖內的瓦爾烽塔周遭",
+  "#% chance to add a Vaal Beacon Unique Monster to the Map": "有#%機率為地圖新增一名瓦爾烽塔傳奇怪物",
+  "#% chance to gain an additional Crystal from Vaal Beacons in Map": "有#%機率從地圖內的瓦爾烽塔獲得額外一個額外水晶",
+  "#% increased chance Vaal Beacon Chests are Rare in Map": "增加#%地圖內瓦爾烽塔的寶箱為稀有的機率",
+  "#% increased chance Vaal Beacons summon additional Monsters in Map": "增加#%地圖內的瓦爾烽塔召喚額外怪物的機率",
+  "#% increased Pack Size for Monsters around Vaal Beacons in Map": "增加#%地圖內瓦爾烽塔周遭的怪物群大小"
+ },
+ "kinds": {
+  "Abyss Tablet": "深淵碑牌",
+  "Breach Tablet": "裂痕碑牌",
+  "Delirium Tablet": "譫妄碑牌",
+  "Expedition Tablet": "探險碑牌",
+  "Irradiated Tablet": "輻照碑牌",
+  "Overseer Tablet": "總督碑牌",
+  "Ritual Tablet": "祭祀碑牌",
+  "Temple Tablet": "神廟碑牌"
+ },
+ "implicits": {
+  "在地圖內加入一個深淵": [
+   "Adds Abysses to a Map"
+  ],
+  "剩餘#次使用次數": [
+   "# uses remaining"
+  ],
+  "在地圖內加入一個裂痕": [
+   "Adds an Otherworldy Breach to a Map"
+  ],
+  "在地圖內加入一個譫妄之鏡": [
+   "Adds a Mirror of Delirium to a Map"
+  ],
+  "在地圖內加入一個卡爾葛墓地": [
+   "Adds a Kalguuran Expedition to a Map"
+  ],
+  "在地圖內加入瓦爾烽塔": [
+   "Adds Vaal Beacons to a Map"
+  ],
+  "在地圖內加入照耀區域": [
+   "Adds Irradiated to a Map"
+  ],
+  "剩餘#次使用": [
+   "# uses remaining"
+  ],
+  "強化地圖的頭目": [
+   "Empowers the Map Boss of a Map"
+  ],
+  "在地圖內加入祭祀神壇": [
+   "Adds Ritual Altars to a Map"
+  ]
+ },
+ "rumours": [
+  [
+   "All that glitters...",
+   "閃光的未必是金……",
+   "漂流者之所"
+  ],
+  [
+   "Almost paradise.",
+   "近乎天堂。",
+   "純淨樂園"
+  ],
+  [
+   "A good fellow...",
+   "好人一個……",
+   "禪意時刻"
+  ],
+  [
+   "Reflective waters...",
+   "映照水域……",
+   "破裂迷湖"
+  ],
+  [
+   "Crazed Chieftain...",
+   "瘋狂酋長……",
+   "翠玉群島"
+  ],
+  [
+   "Somethin' fishy...",
+   "有點可疑……",
+   "貧瘠環礁"
+  ],
+  [
+   "End of the circle...",
+   "圓環的終點……",
+   "蔓延叢林"
+  ],
+  [
+   "The last to fall...",
+   "最後倒下者……",
+   "哀泣崖壁"
+  ],
+  [
+   "Stardrinker...",
+   "飲星者……",
+   "隱密神廟"
+  ],
+  [
+   "Origin of the fall...",
+   "墮落的起源……",
+   "幽隱島嶼"
+  ],
+  [
+   "Nothin' to drink...",
+   "沒東西可喝……",
+   "靜滯盆地"
+  ],
+  [
+   "Unknown ruins...",
+   "未知的遺跡……",
+   "廢棄挖掘場"
+  ],
+  [
+   "It's dry at least...",
+   "至少很乾燥……",
+   "滑塌溪谷"
+  ],
+  [
+   "Fallen stars...",
+   "殞落群星……",
+   "殞空荒原"
+  ],
+  [
+   "Endless cliffs...",
+   "無盡懸崖……",
+   "崎嶇半島"
+  ],
+  [
+   "Warm but risky...",
+   "溫暖但危險……",
+   "闊牧遼原"
+  ],
+  [
+   "Bleak and awful...",
+   "荒涼又糟糕……",
+   "白化淺灘"
+  ],
+  [
+   "Wild roaming free...",
+   "野性自由遊蕩……",
+   "蓊鬱群島"
+  ],
+  [
+   "Cold as ice...",
+   "冷如寒冰……",
+   "寒風峭壁"
+  ],
+  [
+   "Sulphite!",
+   "硫酸！",
+   "焦灼孤島"
+  ]
+ ],
+ "runes": {
+  "Fire": {
+   "name": "火焰符文",
+   "effect": [
+    "怪物獲得：",
+    "額外火焰傷害"
+   ]
+  },
+  "Cold": {
+   "name": "冰冷符文",
+   "effect": [
+    "怪物獲得：",
+    "額外冰冷傷害"
+   ]
+  },
+  "Lightning": {
+   "name": "閃電符文",
+   "effect": [
+    "怪物獲得：",
+    "額外閃電傷害"
+   ]
+  },
+  "Tempest": {
+   "name": "風暴符文",
+   "effect": [
+    "怪物獲得：",
+    "無法被感電或冰緩",
+    "所有傷害都可以貢獻至感電和冰緩幅度"
+   ]
+  },
+  "Momentum": {
+   "name": "動能符文",
+   "effect": [
+    "怪物獲得：",
+    "增加移動速度",
+    "移動速度無法被減緩至基礎值以下"
+   ]
+  },
+  "Bloodletting": {
+   "name": "放血符文",
+   "effect": [
+    "怪物獲得：",
+    "生命偷取",
+    "生命無法被偷取",
+    "擊中時施加腐化之血"
+   ]
+  },
+  "Stone": {
+   "name": "岩石符文",
+   "effect": [
+    "怪物獲得：",
+    "護甲",
+    "增加暈眩門檻",
+    "大地牢獄"
+   ]
+  },
+  "Adaptive": {
+   "name": "適應符文",
+   "effect": [
+    "怪物獲得：",
+    "適應"
+   ]
+  },
+  "Arcane": {
+   "name": "祕法符文",
+   "effect": [
+    "怪物獲得：",
+    "額外能量護盾",
+    "當能量護盾耗盡時觸發暈眩新星"
+   ]
+  },
+  "Toxic": {
+   "name": "劇毒符文",
+   "effect": [
+    "怪物獲得：",
+    "擊中時機率施加中毒",
+    "死亡時創造中毒易爆體",
+    "所有傷害都可以貢獻至中毒幅度"
+   ]
+  },
+  "Electrocuting": {
+   "name": "電刑符文",
+   "effect": [
+    "怪物獲得：",
+    "額外閃電傷害",
+    "閃電傷害施加觸電",
+    "感電地面蹤跡"
+   ]
+  },
+  "Protective": {
+   "name": "守護符文",
+   "effect": [
+    "怪物獲得：",
+    "間歇性的獲得維里西姆防護罩"
+   ]
+  },
+  "Cyclonic": {
+   "name": "旋風符文",
+   "effect": [
+    "怪物獲得：",
+    "擊中時機率施加曝曬",
+    "擊中時破壞護甲",
+    "擊中時施加凋零"
+   ]
+  },
+  "Vision": {
+   "name": "視界符文",
+   "effect": [
+    "怪物獲得：",
+    "反射詛咒",
+    "機率反射感電",
+    "機率反射冰緩"
+   ]
+  },
+  "Tidal": {
+   "name": "浪潮符文",
+   "effect": [
+    "遺物獲得：",
+    "引導浪潮"
+   ]
+  },
+  "Rebirth": {
+   "name": "重生符文",
+   "effect": [
+    "怪物獲得：",
+    "死亡時機率重生"
+   ]
+  },
+  "Prismatic": {
+   "name": "稜彩符文",
+   "effect": [
+    "怪物獲得：",
+    "所有傷害都可以感電",
+    "所有傷害都可以冰緩",
+    "所有傷害都可以點燃",
+    "增加全元素抗性"
+   ]
+  },
+  "Gasp": {
+   "name": "火山符文",
+   "effect": [
+    "怪物獲得：",
+    "額外火焰傷害",
+    "所有傷害都可以點燃",
+    "燃燒地面蹤跡"
+   ]
+  },
+  "Moon": {
+   "name": "月亮符文",
+   "effect": [
+    "遺物獲得：",
+    "引導映月光束"
+   ]
+  },
+  "Celestial": {
+   "name": "星界符文",
+   "effect": [
+    "怪物獲得：",
+    "死亡時機率生成火焰爆炸",
+    "死亡時機率生成冰冷爆炸",
+    "死亡時機率生成閃電爆炸"
+   ]
+  },
+  "Opulent": {
+   "name": "奢華符文",
+   "effect": [
+    "怪物獲得：",
+    "增加怪物稀有度"
+   ]
+  },
+  "Rage": {
+   "name": "憤怒符文",
+   "effect": [
+    "怪物獲得：",
+    "週期性激怒"
+   ]
+  },
+  "Wisdom": {
+   "name": "智慧符文",
+   "effect": [
+    "怪物獲得：",
+    "增加經驗值"
+   ]
+  },
+  "Sky": {
+   "name": "天空符文",
+   "effect": [
+    "遺物獲得：",
+    "引導元素龍捲風"
+   ]
+  },
+  "Earth": {
+   "name": "大地符文",
+   "effect": [
+    "遺物獲得：",
+    "引導大地尖塔"
+   ]
+  },
+  "Life": {
+   "name": "生命符文",
+   "effect": [
+    "怪物獲得：",
+    "共享生命"
+   ]
+  },
+  "Bond": {
+   "name": "羈絆符文",
+   "effect": [
+    "怪物獲得：",
+    "稀有怪物死亡時可能轉移一條詞綴",
+    "遺物獲得：",
+    "機率生成稀有怪物群",
+    "稀有怪物擁有更多怪物詞綴機率"
+   ]
+  },
+  "Ward": {
+   "name": "保護符文",
+   "effect": [
+    "怪物獲得：",
+    "擁有符文保護"
+   ]
+  },
+  "Soul": {
+   "name": "靈魂符文",
+   "effect": [
+    "怪物獲得：",
+    "聚魂"
+   ]
+  },
+  "Death": {
+   "name": "死亡符文",
+   "effect": [
+    "怪物獲得：",
+    "被擊殺的怪物會匯聚成更強大的怪物"
+   ]
+  },
+  "Oath": {
+   "name": "誓言符文",
+   "effect": [
+    "怪物獲得：",
+    "有機率生成一名會召喚友方的怪物"
+   ]
+  },
+  "Time": {
+   "name": "時間符文",
+   "effect": [
+    "怪物獲得：",
+    "被擊殺的怪物偶爾會以更高稀有度重生"
+   ]
+  },
+  "Power": {
+   "name": "力量符文",
+   "effect": [
+    "符文獲得：",
+    "強化"
+   ]
+  }
+ }
+}

@@ -11,7 +11,7 @@ namespace Poe2Pricer.Core;
 public sealed class Autostart(Func<string?> read, Action<string?> write)
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string Name = "poe2pricer";
+    private const string Name = AppInfo.FolderName;
 
     public static Autostart Windows() =>
         new(

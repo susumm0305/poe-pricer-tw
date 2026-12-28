@@ -62,6 +62,40 @@ public sealed class WindowCapture : IDisposable
         }
     }
 
+    // How many pictures a second the window shows, counted over a while (diagnosis only). Windows
+    // hands out no more than the screen shows, on some versions no more than 60. null: not known.
+    public static double? Rate(nint window, TimeSpan over)
+    {
+        if (window == 0 || !Available() || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 20348))
+            return null;
+        try
+        {
+            var item = ItemFor(window);
+            using var pool = Direct3D11CaptureFramePool.CreateFreeThreaded(Device.Value.Winrt, Format, Buffers, item.Size);
+            using var session = pool.CreateCaptureSession(item);
+            session.IsCursorCaptureEnabled = false;
+            session.IsBorderRequired = false;
+            int n = 0;
+            pool.FrameArrived += (p, _) =>
+            {
+                using var frame = p.TryGetNextFrame();
+                if (frame is not null)
+                    Interlocked.Increment(ref n);
+            };
+            session.StartCapture();
+            Thread.Sleep(300);
+            Interlocked.Exchange(ref n, 0);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Thread.Sleep(over);
+            return n / watch.Elapsed.TotalSeconds;
+        }
+        catch (Exception e)
+        {
+            Log?.Invoke($"Frame rate not measured: {e.Message}");
+            return null;
+        }
+    }
+
     private static bool Available()
     {
         lock (availabilityGate)

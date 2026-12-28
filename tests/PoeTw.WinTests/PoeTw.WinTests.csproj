@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 需要 Windows 的測試：上游核心（面板解析、搜尋文字）與「按鍵 → 擷取 → 標價 → 隱藏」整條流程。
+       在 GitHub 的 Windows 執行環境跑，畫面是合成圖，不是真實遊戲。 -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Poe2Pricer.Core/Poe2Pricer.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Poe2Pricer.App/PlayerInput.cs" Link="PlayerInput.cs" />
+    <Using Include="Xunit" />
+    <Using Include="PoeTw.Core" />
+    <Using Include="System.IO" />
+    <Content Include="../fixtures/**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

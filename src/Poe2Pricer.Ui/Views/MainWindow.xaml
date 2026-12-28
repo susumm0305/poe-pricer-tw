@@ -6,9 +6,9 @@
         xmlns:core="clr-namespace:Poe2Pricer.Core;assembly=Poe2Pricer.Core"
         xmlns:vm="clr-namespace:Poe2Pricer.Ui.ViewModels"
         xmlns:views="clr-namespace:Poe2Pricer.Ui.Views"
-        Title="poe2pricer"
+        Title="{x:Static core:AppInfo.ProductName}"
         SizeToContent="WidthAndHeight" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
-        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
+        FontFamily="Segoe UI, Microsoft JhengHei UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <!-- The Windows title bar is gone, the window draws every part of itself.
        WindowChrome, not AllowsTransparency: moving, resizing, snapping and the shadow stay the
        system's. GlassFrameThickness 0,0,0,1 instead of 0 keeps the shadow. -->
@@ -168,7 +168,7 @@
       <Image x:Name="titleIcon" DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,10,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
       <StackPanel VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="poe2pricer" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+          <TextBlock Text="{x:Static core:AppInfo.ProductName}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
           <!-- The version is a link to the changelog on github.com (E6): a click opens the browser. It
                lies in the caption area (WindowChrome), which takes every click for dragging unless
                the element is marked hit-test visible — without the mark, no click and no tooltip. -->
@@ -279,10 +279,88 @@
     <!-- The tabs, and at their height at the right the language of the window: flag and
          country code; choosing one counts at once. -->
     <Grid>
-    <ComboBox Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top" Width="78" MinHeight="24" Margin="0,2,0,0"
+    <ComboBox Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top" Width="92" MinHeight="24" Margin="0,2,0,0"
               ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" ToolTip="{views:Text LanguageTip}" ItemTemplate="{StaticResource LanguageItem}"/>
     <TabControl x:Name="tabs" Background="{StaticResource Back}" BorderBrush="{StaticResource Line}" Padding="10,0,10,0">
-      <TabItem Header="{views:Text TabSettings}" Style="{StaticResource Tab}">
+      <!-- 主頁（繁中版新增）：狀態、讀取方式、地面標價、診斷、資料。改了就生效並存檔。 -->
+      <TabItem Header="{views:Text TabTool}" Style="{StaticResource Tab}">
+        <ScrollViewer Margin="-1,0,-1,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" FocusVisualStyle="{x:Null}">
+        <StackPanel Margin="1,10,1,0" DataContext="{Binding Tool}">
+          <GroupBox Header="{views:Text GroupState}" Style="{StaticResource Section}">
+            <StackPanel>
+              <TextBlock Text="{Binding State}" Foreground="{StaticResource Text}" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,4"/>
+              <StackPanel Style="{StaticResource Row}">
+                <TextBlock Text="{views:Text ToolLeaguePoe1}" Style="{StaticResource RowCaption}"/>
+                <ComboBox Width="210" ItemsSource="{Binding LeaguesPoe1}" SelectedItem="{Binding LeaguePoe1}"/>
+                <TextBlock Text="{views:Text ToolClientLanguage}" Margin="24,0,10,0" Style="{StaticResource RowText}"/>
+                <ComboBox Width="190" ItemsSource="{Binding Languages}" SelectedItem="{Binding LanguageChosen}"/>
+                <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipClientLanguage}"/>
+              </StackPanel>
+            </StackPanel>
+          </GroupBox>
+          <GroupBox Header="{views:Text GroupReading}" Style="{StaticResource Section}">
+            <StackPanel>
+              <StackPanel Style="{StaticResource Row}">
+                <RadioButton Content="{views:Text ReadByKey}" IsChecked="{Binding ByKey}" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
+                <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipReadByKey}"/>
+                <TextBlock Text="{views:Text ToolStands}" Margin="24,0,10,0" Style="{StaticResource RowText}"/>
+                <ComboBox Width="90" ItemsSource="{Binding Seconds}" SelectedItem="{Binding SecondsChosen}"/>
+              </StackPanel>
+              <StackPanel Style="{StaticResource Row}">
+                <RadioButton Content="{views:Text ReadAutomatically}" IsChecked="{Binding Automatic}" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
+                <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipReadAutomatically}"/>
+                <TextBlock Text="{views:Text ToolPerformance}" Margin="24,0,10,0" Style="{StaticResource RowText}"/>
+                <ComboBox Width="150" ItemsSource="{Binding Performances}" SelectedItem="{Binding PerformanceChosen}"/>
+              </StackPanel>
+            </StackPanel>
+          </GroupBox>
+          <GroupBox Header="{views:Text GroupGround}" Style="{StaticResource Section}">
+            <StackPanel>
+              <StackPanel Style="{StaticResource Row}">
+                <CheckBox Content="{views:Text SwitchGround}" IsChecked="{Binding GroundPrices}" Style="{StaticResource Check}"/>
+                <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipGround}"/>
+                <CheckBox Content="{views:Text SwitchHover}" Margin="24,0,0,0" IsChecked="{Binding HoverPrices}" Style="{StaticResource Check}"/>
+                <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipHover}"/>
+              </StackPanel>
+              <StackPanel Style="{StaticResource Row}">
+                <TextBlock Text="{views:Text ToolMinimum}" Style="{StaticResource RowCaption}"/>
+                <TextBox Width="70" Text="{Binding Minimum, UpdateSourceTrigger=PropertyChanged, Delay=600}" views:Field.Invalid="{Binding MinimumInvalid}" Style="{StaticResource Input}"/>
+                <ComboBox Width="130" Margin="8,0,0,0" ItemsSource="{Binding Units}" SelectedItem="{Binding UnitChosen}"/>
+                <TextBlock Text="{views:Text ToolFontSize}" Margin="24,0,10,0" Style="{StaticResource RowText}"/>
+                <ComboBox Width="90" ItemsSource="{Binding Sizes}" SelectedItem="{Binding SizeChosen}"/>
+              </StackPanel>
+            </StackPanel>
+          </GroupBox>
+          <GroupBox Header="{views:Text GroupDiagnosis}" Style="{StaticResource Section}">
+            <StackPanel>
+              <StackPanel Style="{StaticResource Row}">
+                <Button Content="{Binding DiagnosisButton}" Command="{Binding DiagnosisCommand}" Style="{StaticResource PlainButton}" Margin="0"/>
+                <Button Content="{views:Text ToolOpenFolder}" Command="{Binding ActCommand}" CommandParameter="diagnosis-folder" Style="{StaticResource PlainButton}"/>
+                <Button Content="{views:Text ToolClear}" Command="{Binding ActCommand}" CommandParameter="diagnosis-clear" Style="{StaticResource PlainButton}"/>
+                <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipDiagnosis}"/>
+              </StackPanel>
+              <TextBlock Text="{Binding Diagnosis}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            </StackPanel>
+          </GroupBox>
+          <GroupBox Header="{views:Text GroupData}" Style="{StaticResource Section}">
+            <StackPanel>
+              <StackPanel Style="{StaticResource Row}">
+                <CheckBox Content="{views:Text ToolAutoData}" IsChecked="{Binding UpdateGameData}" Style="{StaticResource Check}"/>
+                <Button Content="{views:Text ToolUpdateData}" Command="{Binding ActCommand}" CommandParameter="data-update" Style="{StaticResource PlainButton}"/>
+                <Button Content="{views:Text ToolRollBack}" Command="{Binding ActCommand}" CommandParameter="data-rollback" Style="{StaticResource PlainButton}" Width="140"/>
+              </StackPanel>
+              <StackPanel Style="{StaticResource Row}">
+                <TextBlock Text="{views:Text ToolSettingsFile}" Style="{StaticResource RowText}"/>
+                <Button Content="{views:Text ToolBackup}" Command="{Binding ActCommand}" CommandParameter="settings-backup" Style="{StaticResource PlainButton}"/>
+                <Button Content="{views:Text ToolRestore}" Command="{Binding ActCommand}" CommandParameter="settings-restore" Style="{StaticResource PlainButton}"/>
+                <Button Content="{views:Text ToolReset}" Command="{Binding ActCommand}" CommandParameter="settings-reset" Style="{StaticResource PlainButton}"/>
+              </StackPanel>
+            </StackPanel>
+          </GroupBox>
+        </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem x:Name="settingsTab" Header="{views:Text TabSettings}" Style="{StaticResource Tab}">
         <!-- Rolls when the screen is lower than the tab (1920×1080 at 150 %: 672 of the 706
              the window wants); with room enough there is no bar and nothing differs. -->
         <ScrollViewer x:Name="generalScroll" Margin="-1,0,-1,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" FocusVisualStyle="{x:Null}">

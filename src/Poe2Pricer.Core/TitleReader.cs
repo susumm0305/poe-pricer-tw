@@ -31,7 +31,14 @@ public sealed record OcrLine(string Text, IReadOnlyList<OcrWord> Words)
 // lines are returned and matched against the catalog.
 public sealed class TitleReader
 {
-    private readonly OcrEngine engine;
+    private readonly Lazy<OcrEngine> engine;
+
+    // Traditional Chinese is read with PP-OCR (GroundReaders holds the models), everything else
+    // with Windows' recognizer, which upstream measured its reading of English and German with.
+    public PoeTw.Core.Ground.GroundReaders? Chinese { get; set; }
+    // The language the game's client runs in: set with every picture looked at (GameWindows).
+    public string Client { get; set; } = GameLanguage.English;
+    private bool ReadsChinese => Client == GameLanguage.Chinese && Chinese is not null;
 
     // Windows' recognizer takes one picture at a time ("Another RecognizeAsync operation is
     // already running!"): a diagnosis reading every window while a follow runs would collide.
@@ -42,9 +49,9 @@ public sealed class TitleReader
 
     public TitleReader(string language = "en-US")
     {
-        engine =
+        engine = new(() =>
             OcrEngine.TryCreateFromLanguage(new Language(language))
-            ?? throw Texts.Failure(m => new InvalidOperationException(m), "OcrMissing", language, string.Join(", ", OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag)));
+            ?? throw Texts.Failure(m => new InvalidOperationException(m), "OcrMissing", language, string.Join(", ", OcrEngine.AvailableRecognizerLanguages.Select(l => l.LanguageTag))));
     }
 
     // popup: the size the game draws its popups at (GameConfig.PopupSize); the title bar grows
@@ -61,6 +68,8 @@ public sealed class TitleReader
             .Intersect(new Rect(0, 0, bgr.Width, bgr.Height));
         if (area.Width < Tune.MinimumWidth || area.Height < Tune.MinimumHeight)
             return [];
+        if (ReadsChinese)
+            return ChineseLines(bgr, area, TextPrep.Plain).Select(l => l.Text).ToArray();
         using var crop = new Mat(bgr, area);
         using var large = new Mat();
         Cv2.Resize(crop, large, new Size(), Tune.Enlarge, Tune.Enlarge, InterpolationFlags.Cubic);
@@ -71,6 +80,8 @@ public sealed class TitleReader
     // where they begin and end (screen coordinates). prep: how the picture is prepared.
     public async Task<(string Text, double CenterY, double Left, double Right)[]> ReadRegionAsync(Mat bgr, Rect region, double scale = 2, TextPrep prep = TextPrep.Plain)
     {
+        if (ReadsChinese)
+            return ChineseLines(bgr, region, prep).Select(l => (l.Text, l.Box.Y + l.Box.Height / 2.0, (double)l.Box.Left, (double)l.Box.Right)).ToArray();
         var (area, result) = await RecognizeRegionAsync(bgr, region, scale, prep);
         if (result is null)
             return [];
@@ -90,6 +101,8 @@ public sealed class TitleReader
     // (NumberGlyphs.Gap).
     public async Task<OcrLine[]> ReadLinesAsync(Mat bgr, Rect region, double scale = 2, TextPrep prep = TextPrep.Plain)
     {
+        if (ReadsChinese)
+            return ChineseLines(bgr, region, prep).Select(l => new OcrLine(l.Text, l.Words.Select(w => new OcrWord(w.Text, w.Box)).ToArray())).ToArray();
         var (area, result) = await RecognizeRegionAsync(bgr, region, scale, prep);
         if (result is null)
             return [];
@@ -102,6 +115,20 @@ public sealed class TitleReader
                     (int)Math.Round(w.BoundingRect.Width / scale),
                     (int)Math.Round(w.BoundingRect.Height / scale)))).ToArray()))
             .ToArray();
+    }
+
+    // Colours make no difference to PP-OCR, so only the dimmed text behind a tooltip is taken out.
+    private PoeTw.Core.Ocr.TextLine[] ChineseLines(Mat bgr, Rect region, TextPrep prep)
+    {
+        var area = region.Intersect(new Rect(0, 0, bgr.Width, bgr.Height));
+        if (area.Width <= 0 || area.Height <= 0)
+            return [];
+        if (prep != TextPrep.Undimmed)
+            return PoeTw.Core.Ocr.LineReader.Read(Chinese!.Detector, Chinese.Recognizer, bgr, area);
+        using var crop = new Mat(bgr, area);
+        using var kept = Undimmed(crop);
+        return [.. PoeTw.Core.Ocr.LineReader.Read(Chinese!.Detector, Chinese.Recognizer, kept, new Rect(0, 0, kept.Width, kept.Height))
+            .Select(l => new PoeTw.Core.Ocr.TextLine(l.Text, [.. l.Words.Select(w => (w.Text, w.Box + area.Location))], l.Box + area.Location))];
     }
 
     private async Task<(Rect Area, OcrResult? Result)> RecognizeRegionAsync(Mat bgr, Rect region, double scale, TextPrep prep)
@@ -174,7 +201,7 @@ public sealed class TitleReader
         await one.WaitAsync();
         try
         {
-            return await engine.RecognizeAsync(bitmap);
+            return await engine.Value.RecognizeAsync(bitmap);
         }
         finally
         {
@@ -190,6 +217,15 @@ public sealed class TitleReader
     // from the nearest catalog name.
     public static (CatalogItem Item, int Distance)? Match(IEnumerable<string> lines, IEnumerable<CatalogItem> candidates, string language = GameLanguage.English)
     {
+        // Chinese names are short: one wrong character from five on, and no second candidate as near.
+        if (language == GameLanguage.Chinese)
+        {
+            var read = lines.Select(PoeTw.Core.Names.ZhText.Key).Where(k => k.Length >= 2).ToArray();
+            var near = candidates.Select(c => (Item: c, Name: PoeTw.Core.Names.ZhText.Key(GameNames.In(language, c.NameEn))))
+                .Select(c => (c.Item, c.Name, Distance: read.Select(k => PoeTw.Core.Names.ZhText.Distance(k, c.Name)).DefaultIfEmpty(99).Min()))
+                .Where(c => c.Distance == 0 || c.Distance == 1 && c.Name.Length >= 5).OrderBy(c => c.Distance).Take(2).ToArray();
+            return near.Length == 0 || near.Length == 2 && near[0].Distance == near[1].Distance ? null : (near[0].Item, near[0].Distance);
+        }
         var keys = lines.Select(Key).Where(k => k.Length >= Tune.MinimumKeyLength).ToArray();
         if (keys.Length == 0)
             return null;

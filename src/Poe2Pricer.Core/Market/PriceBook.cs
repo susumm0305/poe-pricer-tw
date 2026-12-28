@@ -19,10 +19,14 @@ public record Price(decimal Divine, decimal ExaltedPerDivine, int? Listings, str
     // From 1 divine on in div with two decimals, below in ex with at most one; always ".".
     public string Text => TextIn("ex");
 
+    // A price of Path of Exile 1: its small unit is the chaos orb. Such a book reckons
+    // "exalted" in chaos throughout (PriceBook.LowId), so floors and labels need no second way.
+    public bool InChaos { get; init; }
+
     // The unit the price is written in: "div" from one divine on, below the unit asked for
     // (Settings.PriceUnit) — "chaos" only with a chaos rate, else "ex".
     public string UnitIn(string unit) =>
-        Divine >= Tuning.Labels.DivineFrom ? "div" : unit == "chaos" && ChaosPerDivine > 0 ? "chaos" : "ex";
+        Divine >= Tuning.Labels.DivineFrom ? "div" : InChaos ? "chaos" : unit == "chaos" && ChaosPerDivine > 0 ? "chaos" : "ex";
 
     // As Text, in the unit asked for; chaos with up to two decimals (a chaos is worth some
     // seventy exalts late in a league, and a twenty-exalt item must not read "0 chaos").
@@ -41,6 +45,13 @@ public sealed class PriceBook(string league)
     private readonly Dictionary<string, Price> byName = new(StringComparer.OrdinalIgnoreCase);
 
     public string League { get; } = league;
+
+    // The same answers for the ground labels: with variants, bases, gem levels and the time each
+    // category was fetched. null: a book not made from poe.ninja (tests).
+    public PoeTw.Core.Market.MarketBook? Market { get; init; }
+    public GameId Game => Market?.Game ?? GameId.Poe2;
+    private string LowId => Game == GameId.Poe1 ? "chaos" : "exalted";
+
     // One exchange rate for everything: the Currency category's, poe.ninja's actual trade
     // rate. Each response carries its own rate, and slower categories lag behind by several
     // percent; mixing them would make "not below 1 ex" drop an Exalted Orb.
@@ -50,7 +61,7 @@ public sealed class PriceBook(string league)
     public int Count => byName.Count;
 
     public Price? Find(string nameEn) =>
-        byName.GetValueOrDefault(nameEn) is { } p ? p with { ExaltedPerDivine = ExaltedPerDivine, ChaosPerDivine = ChaosPerDivine } : null;
+        byName.GetValueOrDefault(nameEn) is { } p ? p with { ExaltedPerDivine = ExaltedPerDivine, ChaosPerDivine = ChaosPerDivine, InChaos = Game == GameId.Poe1 } : null;
 
     public IEnumerable<string> Names => byName.Keys;
 
@@ -91,6 +102,16 @@ public sealed class PriceBook(string league)
     // that two priced items share in that language names neither.
     public (string Name, Price Price)? Match(string text, string language = GameLanguage.English)
     {
+        // Chinese: names are short, so one wrong character is allowed from five on, and only when a
+        // single priced item is that close.
+        if (language == GameLanguage.Chinese)
+        {
+            string wanted = PoeTw.Core.Names.ZhText.Key(text);
+            var near = wanted.Length < 2 ? [] : NamesIn(language).Select(n => (n.English, Key: PoeTw.Core.Names.ZhText.Key(n.Shown)))
+                .Where(n => Math.Abs(n.Key.Length - wanted.Length) <= 1).Select(n => (n.English, Distance: PoeTw.Core.Names.ZhText.Distance(wanted, n.Key), n.Key))
+                .Where(n => n.Distance == 0 || n.Distance == 1 && wanted.Length >= 5 && Digits(n.Key) == Digits(wanted)).OrderBy(n => n.Distance).Take(2).ToArray();
+            return near.Length == 0 || near.Length == 2 && near[0].Distance == near[1].Distance ? null : (near[0].English, Find(near[0].English)!);
+        }
         static string Digits(string s) => new(s.Where(char.IsDigit).ToArray());
         string Fold(string s) => new(s.Replace('’', '\'').ToLowerInvariant().Where(c => char.IsLetterOrDigit(c) || c == '\'').ToArray());
         var key = Fold(text);
@@ -119,7 +140,7 @@ public sealed class PriceBook(string league)
     // be converted.
     private (decimal ToDivine, decimal ExPerDiv) Rates(JsonNode json)
     {
-        decimal ex = Rate(json, "exalted"),
+        decimal ex = Rate(json, LowId),
             div = Rate(json, "divine");
         if (ex > 0 && div > 0)
             return (div, ex / div);
@@ -139,9 +160,9 @@ public sealed class PriceBook(string league)
     // of its own is converted with it, whatever the order.
     public void UseCurrencyRate(JsonNode currency)
     {
-        if (currency["core"] is null || Rate(currency, "exalted") <= 0 || Rate(currency, "divine") is not (> 0 and var div))
+        if (currency["core"] is null || Rate(currency, LowId) <= 0 || Rate(currency, "divine") is not (> 0 and var div))
             return;
-        UseRate(currency, Rate(currency, "exalted") / div, fromCurrency: true);
+        UseRate(currency, Rate(currency, LowId) / div, fromCurrency: true);
     }
 
     // The amount of a currency worth one unit of the response's primary currency; 0: not given.
@@ -194,8 +215,10 @@ public sealed class PriceBook(string league)
     {
         if (Empty(json))
             return;
-        var (toDivine, exPerDiv) = Rates(json);
-        UseRate(json, exPerDiv, category == "Currency");
+        // Path of Exile 1: each line carries its own chaos and divine value, no rates.
+        var (toDivine, exPerDiv) = Game == GameId.Poe1 ? (1m, ExaltedPerDivine) : Rates(json);
+        if (Game == GameId.Poe2)
+            UseRate(json, exPerDiv, category == "Currency");
         var plain = json["lines"]!
             .AsArray()
             .Select(l => l!)
@@ -204,6 +227,8 @@ public sealed class PriceBook(string league)
                 && l["baseType"]?.GetValue<string>() is { } b
                 && !b.StartsWith("Runemastered ")
                 && !b.StartsWith("Runeforged ")
+                && (l["links"]?.GetValue<int>() ?? 0) < 5
+                && (l["primaryValue"] ?? l["divineValue"]) is not null
             )
             .GroupBy(l => l["name"]!.GetValue<string>());
         foreach (var g in plain)
@@ -211,7 +236,7 @@ public sealed class PriceBook(string league)
             var best = g.MaxBy(l => l["listingCount"]?.GetValue<int>() ?? 0)!;
             byName.TryAdd(
                 g.Key,
-                new(best["primaryValue"]!.GetValue<decimal>() * toDivine, exPerDiv, best["listingCount"]?.GetValue<int>(), category)
+                new((best["primaryValue"] ?? best["divineValue"])!.GetValue<decimal>() * toDivine, exPerDiv, best["listingCount"]?.GetValue<int>(), category)
             );
         }
     }
