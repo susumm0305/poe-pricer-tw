@@ -28,6 +28,9 @@ public sealed class PlayerInput : IDisposable
     private HwndSource? window;
     private bool listening; // on the dispatcher's thread
     private int wheel;
+    // How the raw input answers (tests): registered or the error of Windows, what came.
+    internal string Heard { get; private set; } = "not asked";
+    private int messages;
 
     public PlayerInput(Dispatcher dispatcher)
     {
@@ -80,7 +83,9 @@ public sealed class PlayerInput : IDisposable
             window.AddHook(Message);
         }
         var mouse = new RAWINPUTDEVICE { UsagePage = 1, Usage = 2, Flags = on ? 0x100u /* RIDEV_INPUTSINK */ : 1u /* RIDEV_REMOVE */, Target = on ? window.Handle : 0 };
-        listening = RegisterRawInputDevices([mouse], 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()) ? on : listening;
+        bool done = RegisterRawInputDevices([mouse], 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>());
+        Heard = done ? $"registered {on}" : $"error {Marshal.GetLastWin32Error()}";
+        listening = done ? on : listening;
         rest.IsEnabled = listening;
     }
 
@@ -89,9 +94,12 @@ public sealed class PlayerInput : IDisposable
         if (message == 0x00FF /* WM_INPUT */)
         {
             uint size = (uint)Marshal.SizeOf<RAWMOUSEINPUT>();
-            if (GetRawInputData(lParam, 0x10000003 /* RID_INPUT */, out var input, ref size, (uint)Marshal.SizeOf<RAWINPUTHEADER>()) != uint.MaxValue
+            messages++;
+            uint got;
+            if ((got = GetRawInputData(lParam, 0x10000003 /* RID_INPUT */, out var input, ref size, (uint)Marshal.SizeOf<RAWINPUTHEADER>())) != uint.MaxValue
                 && input.Header.Type == 0 /* RIM_TYPEMOUSE */ && (input.ButtonFlags & 0x0C00 /* wheel, tilt wheel */) != 0)
                 Interlocked.Exchange(ref wheel, 1);
+            Heard = $"{messages} messages, last {(int)got} bytes, type {input.Header.Type}, buttons {input.ButtonFlags:X}";
         }
         return 0;
     }

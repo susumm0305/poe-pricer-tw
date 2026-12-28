@@ -117,9 +117,21 @@ public sealed class ReviewTests
             return acted;
         }
         Assert.False(Within(500));
+        Report($"滾輪之前：{input.Heard}");
+        // 對照：低階掛鉤看不看得到這台機器上模擬的滾輪。
+        int hooked = 0;
+        HookProc proc = (code, message, data) =>
+        {
+            hooked += message == 0x020A ? 1 : 0;
+            return CallNextHookEx(0, code, message, data);
+        };
+        nint hook = desk.Dispatcher.Invoke(() => SetWindowsHookExW(14, proc, GetModuleHandleW(null), 0));
+        mouse_event(0x0001, 5, 5, 0, 0);
         mouse_event(0x0800, 0, 0, -120, 0);
         bool seen = Within(1000);
-        Report($"滑鼠滾輪：{(seen ? "偵測到" : "沒有偵測到")}");
+        desk.Dispatcher.Invoke(() => UnhookWindowsHookEx(hook));
+        GC.KeepAlive(proc);
+        Report($"滑鼠滾輪：{(seen ? "偵測到" : "沒有偵測到")}；{input.Heard}；掛鉤看到 {hooked} 次");
         Assert.True(seen);
         Assert.False(Within(500));
     }
@@ -164,5 +176,10 @@ public sealed class ReviewTests
         }
     }
 
+    private delegate nint HookProc(int code, nint message, nint data);
+    [DllImport("user32.dll")] private static extern nint SetWindowsHookExW(int id, HookProc proc, nint module, uint thread);
+    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(nint hook);
+    [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nint message, nint data);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandleW(string? name);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, int x, int y, int data, nint extra);
 }
