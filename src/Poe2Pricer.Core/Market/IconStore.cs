@@ -89,8 +89,11 @@ public sealed partial class IconStore : IDisposable
         try
         {
             using var stream = File.OpenRead(file);
-            Span<byte> header = stackalloc byte[26];
-            if (stream.Read(header) != header.Length || !header[..8].SequenceEqual(PngSignature) || !header[12..16].SequenceEqual("IHDR"u8))
+            Span<byte> header = stackalloc byte[30];
+            int got = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+            if (got == header.Length && header[..4].SequenceEqual("RIFF"u8) && header[8..12].SequenceEqual("WEBP"u8))
+                return WebP(stream, header);
+            if (got != header.Length || !header[..8].SequenceEqual(PngSignature) || !header[12..16].SequenceEqual("IHDR"u8))
                 return null;
             int width = BinaryPrimitives.ReadInt32BigEndian(header[16..20]);
             int height = BinaryPrimitives.ReadInt32BigEndian(header[20..24]);
@@ -114,11 +117,50 @@ public sealed partial class IconStore : IDisposable
             Marshal.Copy(pixels, 0, m.Data, pixels.Length);
             return m;
         }
-        catch (Exception e) when (e is FileFormatException or NotSupportedException or InvalidOperationException or COMException or ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is OpenCVException or OpenCvSharpException or FileFormatException or NotSupportedException or InvalidOperationException or COMException or ArgumentException or IOException or UnauthorizedAccessException)
         {
             return null;
         }
     }
+
+    // poe.ninja delivers its art as WebP since December 2026 (assets.poe.ninja). Windows has a
+    // decoder for it only with an extension from the Store, so OpenCV's reads it — after the
+    // same checks on the file's own header: whole by its stated length, no larger than
+    // IconMaxEdge a side, with an alpha channel.
+    private static Mat? WebP(FileStream stream, ReadOnlySpan<byte> header)
+    {
+        if (stream.Length != BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]) + 8L)
+            return null;
+        int width, height;
+        bool alpha;
+        if (header[12..16].SequenceEqual("VP8X"u8))
+        {
+            alpha = (header[20] & 0x10) != 0;
+            width = 1 + (header[24] | header[25] << 8 | header[26] << 16);
+            height = 1 + (header[27] | header[28] << 8 | header[29] << 16);
+        }
+        else if (header[12..16].SequenceEqual("VP8L"u8) && header[20] == 0x2F)
+        {
+            uint bits = BinaryPrimitives.ReadUInt32LittleEndian(header[21..25]);
+            (width, height, alpha) = ((int)(bits & 0x3FFF) + 1, (int)(bits >> 14 & 0x3FFF) + 1, (bits >> 28 & 1) != 0);
+        }
+        else
+            return null; // "VP8 " alone: no alpha channel
+        if (!alpha || width > Tuning.Control.IconMaxEdge || height > Tuning.Control.IconMaxEdge)
+            return null;
+        stream.Position = 0;
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        var m = Cv2.ImDecode(bytes, ImreadModes.Unchanged);
+        if (m.Type() == MatType.CV_8UC4 && m.Width == width && m.Height == height)
+            return m;
+        m.Dispose();
+        return null;
+    }
+
+    // Where art may come from: GGG's image server (poe.ninja named it until December 2026) and
+    // poe.ninja's own.
+    private static readonly string[] Hosts = ["web.poecdn.com", "assets.poe.ninja"];
 
     // Tried in this run: an image poe.ninja cannot deliver is not waited for again.
     private readonly ConcurrentDictionary<string, bool> tried = new(StringComparer.OrdinalIgnoreCase);
@@ -170,10 +212,10 @@ public sealed partial class IconStore : IDisposable
                         var file = FileOf(item.Name);
                         if (File.Exists(file))
                             return; // fetched meanwhile by an overlapping run
-                        // The path is poe.ninja's word; only art below the image server is
-                        // fetched. An absolute address in the answer would take the request
-                        // anywhere (HttpClient prefers it to the base), so it counts as none.
-                        if (!Uri.TryCreate(client.BaseAddress, item.Path, out var address) || address.Scheme != Uri.UriSchemeHttps || address.Host != client.BaseAddress!.Host)
+                        // The path is poe.ninja's word; only art from the two image servers is
+                        // fetched. Any other absolute address in the answer would take the
+                        // request anywhere (HttpClient prefers it to the base): it counts as none.
+                        if (!Uri.TryCreate(client.BaseAddress, item.Path, out var address) || address.Scheme != Uri.UriSchemeHttps || !Hosts.Contains(address.Host))
                             return;
                         var bytes = await client.GetByteArrayAsync(address, t);
                         await File.WriteAllBytesAsync(file + ".part", bytes, t);

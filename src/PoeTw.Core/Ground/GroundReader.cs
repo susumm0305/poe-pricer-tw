@@ -50,13 +50,15 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
     private List<GroundText> ReadLines(Mat bgr, IReadOnlyList<PlateFinder.Plate> plates)
     {
         var found = new GroundText[plates.Count][];
-        Parallel.For(0, plates.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = Levelled(bgr, Known(ReadLine(bgr, plates[i].Box), plates[i])));
+        Parallel.For(0, plates.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = Known(Levelled(bgr, ReadLine(bgr, plates[i].Box)), plates[i]));
         return found.SelectMany(f => f).ToList();
     }
 
     // 底板的盡頭離文字有多遠：半透明的底板透出地面的紋理時，逐行看顏色量不到留白，但底板本身還在。
     private static GroundText[] Known(GroundText[] texts, PlateFinder.Plate plate)
     {
+        for (int i = 0; i < texts.Length; i++)
+            texts[i] = texts[i] with { Box = texts[i].Box with { Y = plate.Outer.Y, Height = plate.Outer.Height } };
         if (texts.Length > 0 && texts[0].Before is { } before)
             texts[0] = texts[0] with { Before = Math.Max(before, plate.Before) };
         if (texts.Length > 0 && texts[^1].After is { } after)
@@ -86,12 +88,14 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
 
     private List<GroundText> Whole(List<GroundText> texts)
     {
-        var sides = texts.SelectMany(t => new[] { t.Before, t.After }).OfType<double>().Order().ToArray();
+        // 只看物品標籤：任務、地圖詞綴等介面文字沒有底板，四周的空白寬得多，會讓真正的標籤看起來像被遮住。
+        var sides = texts.Where(t => t.Item is not null).SelectMany(t => new[] { t.Before, t.After }).OfType<double>().Where(s => s < .6).Order().ToArray();
         if (sides.Length >= 8)
             usual = sides[sides.Length / 2];
-        // 七成：要比名稱與「x20」之間的空格寬，否則剛好切在空格上的堆疊會被當成一個。
-        double needed = Math.Min(usual, .5) * .7;
-        return [.. texts.Select(t => t.Item is not null && (t.Before < needed || t.After < needed) ? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } } : t)];
+        // 實機的標籤留白約 .25 個字高，量到的會少一點。
+        double needed = Math.Clamp(usual * .4, .08, .2);
+        // 文字置中，兩側一起看：單側少量一兩個像素不算被遮住，趨近於零才是。
+        return [.. texts.Select(t => t.Item is not null && (Math.Min(t.Before ?? needed, t.After ?? needed) < needed * .6 || (t.Before ?? needed) + (t.After ?? needed) < needed * 2) ? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } } : t)];
     }
 
     private GroundText[] ReadLine(Mat bgr, Rect box)
@@ -101,8 +105,15 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         var read = recognizer.Read(crop);
         var matches = matcher.Match(read);
         // 沒有可見邊界的相鄰標籤：兩段文字的間隙是左右留白之和，比名稱裡的空格寬得多。
-        if (matches is [{ Item: null }] && Gap(crop, read) is { } gap)
-            return [.. ReadLine(bgr, box with { Width = gap }), .. ReadLine(bgr, new Rect(box.X + gap, box.Y, box.Width - gap, box.Height))];
+        // 切成幾個名稱後有一個不確定時也一樣：分開讀，各自的字比較清楚。
+        if ((matches is [{ Item: null }] || matches.Count > 1 && matches.Any(m => m.Doubt == Doubt.Unclear)) && Gap(crop, read) is { } gap)
+        {
+            var (left, right) = (ReadLine(bgr, box with { Width = gap }), ReadLine(bgr, new Rect(box.X + gap, box.Y, box.Width - gap, box.Height)));
+            // 英文單字之間也有空格：「Spark Wrath」是稀有物品的名稱，不是寶石 Wrath。單字的名稱旁邊若是認不出來的字，不能確定是兩個標籤。
+            if (left.Length > 0 && right.Length > 0 && !ZhText.Chinese(read.Text))
+                (left[^1], right[0]) = (Alone(left[^1], right[0]), Alone(right[0], left[^1]));
+            return [.. left, .. right];
+        }
         double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         // 超出畫面的標籤看不到全部的字。
         if (box.X <= 0 || box.Right >= bgr.Width || Cut(crop, read))
@@ -110,6 +121,9 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         var (before, after) = Padding(bgr, box, read);
         return matches.Select((m, i) => new GroundText(Around(box, read, m), read.Text, read.Confidence, m, ms) { Before = i == 0 ? before : null, After = i == matches.Count - 1 ? after : null }).ToArray();
     }
+
+    private static GroundText Alone(GroundText text, GroundText beside) =>
+        text.Item is { Count: 1 } item && !item.Name.Shown.Contains(' ') && beside.Item is null ? text with { Match = text.Match with { Item = null, Doubt = Doubt.Unclear } } : text;
 
     // 頭尾的字緊貼外框，表示標籤被切斷：「x20」只剩「x2」，價格會差十倍，寧可不顯示。
     private static bool Cut(Mat crop, LineRead read)
@@ -121,7 +135,8 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         if (chars[0].Char is '·' or '．' || chars[^1].Char is '·' or '．')
             return true;
         double em = Letter(crop.Size(), chars);
-        static double Half(char c) => c > 0x2E80 ? .45 : .23;
+        // 辨識給的字位置偏右約 .2 個字寬；完整的字離外框至少半個字加上留白。
+        static double Half(char c) => c > 0x2E80 ? .28 : .1;
         return chars[0].At * crop.Width < em * Half(chars[0].Char) || (1 - chars[^1].At) * crop.Width < em * Half(chars[^1].Char);
     }
 
@@ -190,26 +205,28 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         return (spread, Enumerable.Range(0, width).Select(x => mean.At<double>(0, x)).ToArray(), Math.Max(12, spread.Max() / 3));
     }
 
-    // 這個物品的外框。暗字暗底的標籤，底板外的雜亂地面會被當成筆畫而使外框多出好幾個字寬，
-    // 價格就會貼到別處：名稱已經讀出來了，用字的位置把多出的部分收回來。
-    // 容許外框比文字該有的留白多出多少（以字高計）。
-    private const double Loose = .25;
+    // 字元的寬度（以字高計），推算字高與外框用。
+    private static double Wide(char c) => c > 0x2E80 ? 1 : c == ' ' ? .25 : "iljtfrI1()'．·,.:".Contains(c) ? .33 : "mwMW".Contains(c) ? .85 : char.IsAsciiLetterUpper(c) ? .63 : .55;
 
+    // 這個物品的外框。粗糙的地面與底板顏色相近時，底板的範圍會多出一截，價格就會貼到別處：名稱已經讀出來了，
+    // 而標籤的文字置中、左右留白相同，所以用文字的位置把多出的那一側收回來。
     private static Rect Around(Rect box, LineRead read, LabelMatch match)
     {
-        double em = box.Height / 1.4, from = match.From * box.Width, to = match.To * box.Width;
-        var chars = read.Chars.Where(c => c.Char != ' ' && c.At >= match.From && c.At <= match.To).Select(c => c.At * box.Width).ToList();
-        if (match.Item is not null && chars.Count > 1)
+        double from = match.From * box.Width, to = match.To * box.Width;
+        var chars = read.Chars.Where(c => c.At >= match.From && c.At <= match.To).SkipWhile(c => c.Char == ' ').Reverse().SkipWhile(c => c.Char == ' ').Reverse().Select(c => (c.Char, At: c.At * box.Width)).ToList();
+        if (match.Item is not null && chars.Count > 2)
         {
-            // 離其他字很遠的單一字元是地面的雜訊。
-            while (chars.Count > 2 && chars[1] - chars[0] > em * 1.6)
-                chars.RemoveAt(0);
-            while (chars.Count > 2 && chars[^1] - chars[^2] > em * 1.6)
-                chars.RemoveAt(chars.Count - 1);
-            if (chars[0] - em * .92 - from > em * Loose)
-                from = chars[0] - em * .92;
-            if (to - chars[^1] - em * .92 > em * Loose)
-                to = chars[^1] + em * .92;
+            // 從第一個字到最後一個字的距離，與這些字該有的寬度之比就是字高。
+            double em = Math.Min(box.Height / 1.4, (chars[^1].At - chars[0].At) / (chars.Sum(c => Wide(c.Char)) - (Wide(chars[0].Char) + Wide(chars[^1].Char)) / 2));
+            double Half(char c) => (c == '）' ? .8 : c == '（' ? .8 : Wide(c) / 2) * em;
+            double start = chars[0].At - Half(chars[0].Char), end = chars[^1].At + Half(chars[^1].Char);
+            double before = start - from, after = to - end, room = Math.Clamp(Math.Min(before, after), em * .2, em * .5);
+            // 英文字母寬窄不一，推算的誤差較大。
+            double loose = em * (chars.Any(c => c.Char > 0x2E80) ? .12 : .25);
+            if (before > room + loose)
+                from = start - room;
+            if (after > room + loose || after < 0 && chars[^1].Char == '）')
+                to = end + room;
         }
         return new(box.X + (int)from, box.Y, Math.Max(1, (int)(to - from)), box.Height);
     }
@@ -223,13 +240,21 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         var steps = chars.Zip(chars.Skip(1), (a, b) => (Step: (b.At - a.At) * crop.Width, From: (int)(a.At * crop.Width), To: (int)(b.At * crop.Width))).ToArray();
         double usual = steps.Select(s => s.Step).Order().ElementAt(steps.Length / 2);
         var widest = steps.MaxBy(s => s.Step);
-        if (widest.Step <= Math.Max(usual * 1.5, crop.Height * .8))
+        bool chinese = ZhText.Chinese(read.Text);
+        // 英文字母寬窄不一，字距說明不了什麼：直接找最寬的一段空白。
+        if (!chinese)
+            widest = steps.Where(s => s.From >= crop.Height && crop.Width - s.To >= crop.Height).OrderByDescending(s => Blank(crop, s.From, s.To).Length).FirstOrDefault();
+        if (widest.To <= widest.From || chinese && widest.Step <= Math.Max(usual * 1.3, crop.Height * .8))
             return null;
         // 兩個字之間最長的一段「沒有筆畫」的行；切在數字中間會讀錯數量，所以不直接用字的位置。
         var (start, length) = Blank(crop, widest.From, widest.To);
         int cut = start + length / 2;
-        // 英文單字之間的空格約 .3 個字寬；兩個標籤之間是兩份留白，約 .9。
-        return length >= crop.Height * (ZhText.Chinese(read.Text) ? .35 : .55) && cut >= crop.Height && crop.Width - cut >= crop.Height ? cut : null;
+        // 數量與名稱之間（「391 金幣」「神聖石 x20」）也有空格，切開會漏掉數量：兩邊都要像名稱。
+        bool Name(IEnumerable<(char Char, double At, float Probability)> part) => part.Count(c => char.IsLetter(c.Char) && c.Char is not ('x' or 'X')) >= 2 && !part.All(c => char.IsAsciiDigit(c.Char));
+        if (!Name(chars.Where(c => c.At * crop.Width < cut)) || !Name(chars.Where(c => c.At * crop.Width >= cut)))
+            return null;
+        // 單字之間的空格約 .3 個字寬；兩個標籤之間是兩份留白，至少 .5。
+        return length >= crop.Height * (chinese ? .26 : .3) && cut >= crop.Height && crop.Width - cut >= crop.Height ? cut : null;
     }
 
     private static (int Start, int Length) Blank(Mat crop, int from, int to)

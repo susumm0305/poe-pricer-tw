@@ -8,7 +8,9 @@ namespace PoeTw.Core.Ground;
 public static class PlateFinder
 {
     // Closed：至少一側緊接著底板邊界。Before／After：第一筆之前、最後一筆之後到底板盡頭的留白（以字高計）。
-    public readonly record struct Plate(Rect Box, bool Closed, double Before = 0, double After = 0);
+    // Box：給辨識用的範圍，高度固定為字高的 1.4 倍，之後所有以字高計的判斷都以它為準；底板實際多高因過濾器而異
+    // （實機量到 1.9 倍）。Outer：整塊底板。
+    public readonly record struct Plate(Rect Box, bool Closed, double Before, double After, Rect Outer);
 
     private const double RowsNeeded = .8; // 至少這麼多列在同一個 x 有變化才算邊界
     private const double Margin = .1; // 而且最上與最下這一部分也要有：文字筆畫碰不到留白
@@ -97,17 +99,23 @@ public static class PlateFinder
         var strong = Enumerable.Range(0, width).Where(x => inBox[x]).Select(x => spread[x]).Order().ToArray();
         double contrast = strong[(int)(strong.Length * .8)];
         double limit = Math.Max(14, contrast * .38);
-        int inkRows = rowSpread.Count(r => r > contrast * .5);
-        double em = Math.Clamp(inkRows / .92, band.Height * .6, band.Height * .95);
+        var (inkTop, inkBottom) = Ink(rowSpread, contrast * .5);
+        double em = Math.Clamp((inkBottom - inkTop) / .92, band.Height * .42, band.Height * .95);
+        int tall = Math.Min(bottom - top, (int)Math.Round(em * 1.4)), middle = band.Y + (inkTop + inkBottom) / 2;
+        int upper = Math.Clamp(middle - tall / 2, top, bottom - tall);
 
-        var edge = new bool[width];
-        foreach (var e in Edges(bgr, band).Where(e => Bare(bgr, band, e.From, -1) && Bare(bgr, band, e.To, 1)))
+        bool[] edge = new bool[width], lines = new bool[width];
+        var straight = Edges(bgr, band);
+        foreach (var e in straight)
+            if (!Panel(bgr, band, e))
+                Array.Fill(lines, true, e.From, e.To - e.From + 1);
+        foreach (var e in straight.Where(e => Bare(bgr, band, e.From, -1) && Bare(bgr, band, e.To, 1)))
             Array.Fill(edge, true, e.From, e.To - e.From + 1);
 
         // 連續的筆畫群：被底板邊界或夠寬的空白分開。真正的邊界至少有一側是底板的留白；
         // 兩側筆畫都貼得很近的「邊界」其實是長直筆畫（階、符），切下去會變成另一個名稱。
         var clusters = new List<(int From, int To)>();
-        var grounds = Grounds(bgr, band, line, em);
+        var grounds = Grounds(bgr, band, line, em, lines);
         foreach (var (left, right) in grounds)
         {
         int start = -1, last = -1, edgeFrom = -1, edgeTo = -1;
@@ -117,7 +125,7 @@ public static class PlateFinder
                 (edgeFrom, edgeTo) = (edgeFrom < 0 ? x : edgeFrom, x);
             else if (x == right || spread[x] > limit)
             {
-                if (start >= 0 && (x == right || x - last > em * LabelGap || edgeFrom >= 0 && Math.Max(edgeFrom - last, x - edgeTo) > em * .25))
+                if (start >= 0 && (x == right || x - last > em * LabelGap || edgeFrom >= 0 && Math.Max(edgeFrom - last, x - edgeTo) > em * .13))
                 {
                     clusters.Add((start, last + 1));
                     start = -1;
@@ -143,8 +151,8 @@ public static class PlateFinder
             var ground = grounds.First(g => inkFrom >= g.From && inkTo <= g.To);
             // 左右各留一點底板；附近有底板邊界就到邊界為止，碰到別的筆畫就停。
             int left = Math.Max(ground.From, Side(inkFrom, -1)), right = Math.Min(ground.To, Side(inkTo - 1, 1) + 1);
-            found.Add(new(new Rect(from + left, top, right - left, bottom - top), left > 0 && edge[left - 1] || right < width && edge[right] || left == ground.From || right == ground.To,
-                (inkFrom - ground.From) / em, (ground.To - inkTo) / em));
+            found.Add(new(new Rect(from + left, upper, right - left, tall), left > 0 && edge[left - 1] || right < width && edge[right] || left == ground.From || right == ground.To,
+                (inkFrom - ground.From) / em, (ground.To - inkTo) / em, new Rect(from + left, top, right - left, bottom - top)));
         }
         return found;
 
@@ -163,9 +171,53 @@ public static class PlateFinder
         }
     }
 
+    // 文字筆畫所在的列：最長的一段，容許中間有兩三列空白（「二」）。
+    private static (int From, int To) Ink(int[] rows, double limit)
+    {
+        (int From, int To) best = (0, rows.Length);
+        int from = -1, last = -1, length = 0;
+        for (int y = 0; y <= rows.Length; y++)
+        {
+            if (y < rows.Length && rows[y] > limit)
+            {
+                from = from < 0 ? y : from;
+                last = y;
+            }
+            else if (from >= 0 && (y == rows.Length || y - last > Math.Max(2, rows.Length / 8)))
+            {
+                if (last + 1 - from > length)
+                    (best, length) = ((from, last + 1), last + 1 - from);
+                from = -1;
+            }
+        }
+        return best;
+    }
+
+    // 直線往底板的上方與下方都繼續延伸：是蓋住標籤的面板（物品欄、倉庫）的邊緣，不是標籤的外框。
+    private static unsafe bool Panel(Mat bgr, Rect band, (int From, int To) line)
+    {
+        bool Goes(int from, int to)
+        {
+            int seen = 0, same = 0;
+            for (int y = Math.Max(0, from); y < Math.Min(bgr.Height, to); y++, seen++)
+            {
+                byte* row = (byte*)bgr.Ptr(y);
+                int most = 0;
+                for (int x = Math.Max(1, band.X + line.From); x <= Math.Min(bgr.Width - 2, band.X + line.To); x++)
+                    for (int c = 0; c < 3; c++)
+                        most = Math.Max(most, Math.Abs(row[(x - 1) * 3 + c] - row[(x + 1) * 3 + c]));
+                if (most >= LeastContrast)
+                    same++;
+            }
+            return seen == 0 || same >= seen * .85;
+        }
+        int reach = band.Height / 2;
+        return Goes(band.Y - 4 - reach, band.Y - 4) && Goes(band.Bottom + 4, band.Bottom + 4 + reach);
+    }
+
     // 底板的左右範圍（相對於 band.X）。底板最上與最下的幾列沒有筆畫，顏色從頭到尾一致；一離開底板就變成
     // 地面的顏色。從每個文字框往兩側走，連續幾行不一樣就是底板的盡頭，所以和地面有沒有紋理無關。
-    private static unsafe List<(int From, int To)> Grounds(Mat bgr, Rect band, List<Rect> line, double em)
+    private static unsafe List<(int From, int To)> Grounds(Mat bgr, Rect band, List<Rect> line, double em, bool[] lines)
     {
         int width = band.Width, rows = Math.Max(2, (int)Math.Round(band.Height * .09)), patience = Math.Max(3, (int)(em * .15));
         var above = new Vec3f[width];
@@ -182,6 +234,24 @@ public static class PlateFinder
         var found = new List<(int From, int To)>();
         foreach (var box in line)
         {
+            // 偵測框兩側附近都有貫穿整塊底板的直線：就是標籤的外框。半透明的底板會透出明暗漸層，用顏色判斷不了盡頭。
+            int? Line(int at, int inward)
+            {
+                for (int d = 0; d <= em * .45; d++)
+                    foreach (int x in new[] { at - inward * d, at + inward * d })
+                        if (x >= 0 && x < width && lines[x] && (d <= em * .3 || (x - at) * inward < 0))
+                            return x;
+                return null;
+            }
+            if (Line(box.X - band.X, 1) is { } leftLine && Line(box.Right - band.X - 1, -1) is { } rightLine && rightLine - leftLine > em * 1.4)
+            {
+                while (leftLine < rightLine && lines[leftLine])
+                    leftLine++;
+                while (rightLine > leftLine && lines[rightLine])
+                    rightLine--;
+                found.Add((leftLine, rightLine + 1));
+                continue;
+            }
             // 偵測框左右常比底板寬一點，參考顏色只取中段。
             int inset = Math.Min((int)(em * .6), box.Width / 4), a = Math.Clamp(box.X - band.X + inset, 0, width - 1), b = Math.Clamp(box.Right - band.X - inset, a + 1, width);
             var (up, upSpread) = Usual(above, a, b);

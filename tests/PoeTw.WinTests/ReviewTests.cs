@@ -136,6 +136,40 @@ public sealed class ReviewTests
         Assert.False(Within(500));
     }
 
+    // poe.ninja 的物品圖示（2026-12 起為 assets.poe.ninja 的 WebP）：倉庫的自由格靠它辨認。
+    private sealed class Art(Func<string, byte[]?> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            Task.FromResult(answer(request.RequestUri!.ToString()) is { } body ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) } : new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task ItemArtIsReadAsPngAndAsWebP()
+    {
+        using var picture = new Mat(48, 48, MatType.CV_8UC4, new Scalar(10, 200, 30, 0));
+        Cv2.Circle(picture, new OpenCvSharp.Point(24, 24), 15, new Scalar(20, 40, 220, 255), -1);
+        Cv2.ImEncode(".webp", picture, out var webp, new ImageEncodingParam(ImwriteFlags.WebPQuality, 101));
+        Cv2.ImEncode(".png", picture, out var png);
+        using var icons = new IconStore(Directory.CreateTempSubdirectory("poe-tw-").FullName, handler: new Art(url => url switch
+        {
+            "https://assets.poe.ninja/poe2/items/a.webp" => webp,
+            "https://web.poecdn.com/gen/image/b.png" => png,
+            "https://assets.poe.ninja/poe2/items/cut.webp" => webp[..^9],
+            _ => webp,
+        }));
+        await icons.EnsureAsync([("A", "https://assets.poe.ninja/poe2/items/a.webp"), ("B", "/gen/image/b.png"), ("Cut", "https://assets.poe.ninja/poe2/items/cut.webp"), ("Elsewhere", "https://example.com/x.webp")]);
+        foreach (var name in new[] { "A", "B" })
+        {
+            Assert.True(icons.Has(name), name);
+            var m = icons.Get(name)!;
+            Assert.Equal((48, 48, MatType.CV_8UC4), (m.Width, m.Height, m.Type()));
+            Assert.Equal((255, 0), (m.At<Vec4b>(24, 24).Item3, m.At<Vec4b>(1, 1).Item3));
+            Assert.True(m.At<Vec4b>(24, 24).Item2 > 200);
+        }
+        Assert.Null(icons.Get("Cut"));
+        Assert.False(icons.Has("Elsewhere"));
+    }
+
     private sealed class Ninja : HttpMessageHandler
     {
         public string[] Leagues = ["Old", "Standard"];

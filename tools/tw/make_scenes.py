@@ -17,6 +17,10 @@ STYLES = [  # 文字色、底色、底色不透明度、框線色
     ((255, 0, 0), (255, 255, 255), 255, (255, 0, 0)), ((27, 162, 155), (20, 20, 0), 200, (27, 162, 155)), ((200, 0, 255), (30, 0, 50), 220, (200, 0, 255)),
     ((170, 230, 230), (0, 0, 0), 180, None), ((0, 240, 190), (6, 0, 60), 255, (0, 240, 190)), ((210, 178, 135), (0, 0, 0), 170, None),
     ((136, 136, 255), (0, 0, 0), 190, None), ((255, 255, 119), (0, 0, 0), 190, None), ((175, 96, 37), (0, 0, 0), 210, (175, 96, 37))]
+# 標籤的左右留白與高度（以字高計）。REAL 量自 POE2 實機畫面（2026-12-28）；WIDE 是量到之前的假設，仍保留一半，
+# 因為過濾器與其他遊戲版本可能不同。
+REAL, WIDE = (.25, 1.93), (.45, 1.4)
+SHAPE = WIDE
 RARE = "暴風黯影鮮血骸骨烈焰寒霜荊棘墓穴狂怒夢魘之握之觸之殼之冠護符斗篷行者纏繞"
 
 
@@ -62,16 +66,32 @@ def rough(rng):
     return canvas
 
 
+HUD = ["區域會有多塊感電地面", "怪物有 16% 機率在擊中時引起流血", "增加 49% 此區域找到的物品稀有度", "此區域找到 45% 更多換界石", "地圖目標", "地圖內容", "封閉北側深淵裂傷", "穩定裂痕 (4/5)",
+       "完成祭祀並向國王獻上貢禮，以獲得覲見國王的資格", "探索群島以尋找關南", "前往一個腐化聖域", "怪物等級：79", "保護拾取", "剩餘超過 50 隻怪物"]
+
+
+def hud(rng, canvas, fonts):
+    """畫面右側的任務與地圖詞綴：沒有底板的介面文字，四周空白比物品標籤寬得多。"""
+    d = ImageDraw.Draw(canvas)
+    y = rng.randrange(40, 120)
+    for line in rng.sample(HUD, 12):
+        px = rng.choice([18, 20, 22])
+        d.text((W - 12 - fonts[px].getlength(line), y), line, font=fonts[px], fill=(170, 170, 230), stroke_width=1, stroke_fill=(10, 10, 10))
+        y += rng.choice([27, 34, 60])
+
+
 def loot(rng, items, gear, fonts):
     """過濾器標出的高價物品：字很大、有底色，散落在粗糙的地面上。"""
     canvas, truth = rough(rng), []
-    for _ in range(16):
+    hud(rng, canvas, fonts)
+    # 有時地上只有一兩件：沒有其他標籤可以比較留白。
+    for _ in range(rng.choice([2, 16, 16])):
         px = rng.choice([28, 32, 36, 40, 45, 50, 56, 64])
         text, en, n = pick(rng, items, gear)
-        w, h = int(fonts[px].getlength(text) + px * .9), int(px * 1.4)
+        w, h = int(fonts[px].getlength(text) + px * 2 * SHAPE[0]), int(px * SHAPE[1])
         for _ in range(80):
-            x, y = rng.randrange(0, max(1, W - w)), rng.randrange(0, H - h)
-            if w < W and all(x + w + 30 < t["x"] or t["x"] + t["w"] + 30 < x or y + h + 12 < t["y"] or t["y"] + t["h"] + 12 < y for t in truth):
+            x, y = rng.randrange(0, max(1, W - w - 640)), rng.randrange(0, H - h)
+            if w < W - 640 and all(x + w + 30 < t["x"] or t["x"] + t["w"] + 30 < x or y + h + 12 < t["y"] or t["y"] + t["h"] + 12 < y for t in truth):
                 plate(canvas, x, y, text, px, fonts[px], rng.choice([s for s in STYLES if s[2] >= 200]))
                 truth.append(dict(text=text, english=en, count=n, x=x, y=y, w=w, h=h, px=px))
                 break
@@ -80,13 +100,13 @@ def loot(rng, items, gear, fonts):
 
 def plate(canvas, x, y, text, px, font, style):
     fg, bg, alpha, border = style
-    w, h = int(font.getlength(text) + px * .9), int(px * 1.4)
+    w, h = int(font.getlength(text) + px * 2 * SHAPE[0]), int(px * SHAPE[1])
     area = np.asarray(canvas.crop((x, y, x + w, y + h))).astype(float)
     canvas.paste(Image.fromarray((area * (1 - alpha / 255) + np.array(bg) * (alpha / 255)).astype("uint8")), (x, y))
     d = ImageDraw.Draw(canvas)
     if border:
         d.rectangle((x, y, x + w - 1, y + h - 1), outline=border, width=max(1, px // 16))
-    d.text((x + px * .45, y + (h - px * 1.448) / 2), text, font=font, fill=fg)
+    d.text((x + px * SHAPE[0], y + (h - px * 1.448) / 2), text, font=font, fill=fg)
     return w, h
 
 
@@ -112,7 +132,7 @@ def scene(rng, items, gear, fonts, dense):
     def put(x, y, px, right=W):
         text, en, n = pick(rng, items, gear)
         style = rng.choice(STYLES)
-        w, h = int(fonts[px].getlength(text) + px * .9), int(px * 1.4)
+        w, h = int(fonts[px].getlength(text) + px * 2 * SHAPE[0]), int(px * SHAPE[1])
         if x + w > right or y + h > H:
             return None
         plate(canvas, x, y, text, px, fonts[px], style)
@@ -138,7 +158,7 @@ def scene(rng, items, gear, fonts, dense):
             px = rng.choice([18, 20, 22, 24, 28, 32, 36])
             for _ in range(60):
                 x, y = rng.randrange(0, W - 500), rng.randrange(0, H - 60)
-                if all(x + 480 < t["x"] or t["x"] + t["w"] + 20 < x or y + px * 1.4 + 12 < t["y"] or t["y"] + t["h"] + 12 < y for t in truth):
+                if all(x + 480 < t["x"] or t["x"] + t["w"] + 20 < x or y + px * SHAPE[1] + 12 < t["y"] or t["y"] + t["h"] + 12 < y for t in truth):
                     put(x, y, px)
                     break
     return canvas, truth
@@ -218,11 +238,12 @@ def panel(rng, canvas, truth):
         hidden = x0 + width - t["x"] if left else t["x"] + t["w"] - x0
         if hidden >= t["w"]:
             continue
-        seen.append(t if hidden <= t["px"] * .3 else dict(t, english=None))
+        seen.append(t if hidden <= t["px"] * SHAPE[0] * .66 else dict(t, english=None))
     return canvas, seen
 
 
 def main():
+    global SHAPE
     p = argparse.ArgumentParser()
     p.add_argument("--data", type=pathlib.Path, required=True)
     p.add_argument("--priced", type=pathlib.Path, required=True)
@@ -242,6 +263,7 @@ def main():
             # 面板蓋掉三成多的標籤，畫面加倍，樣本數才與其他場景相當。
             for i in range(a.count * 2 if kind in ("panel", "loot") else a.count):
                 rng = random.Random(f"{a.seed}/{game}/{kind}/{i}")
+                SHAPE = REAL if i % 4 < 2 else WIDE
                 if kind == "loot":
                     image, truth = loot(rng, *(foreign if i % 2 else (items, gear)), fonts)
                 else:

@@ -74,6 +74,15 @@ public class GroundTests
                 Assert.True(placed[i].Intersect(placed[j]) is var o && o.Width * o.Height <= 3 * 80);
     }
 
+    // 辨識模型會輸出罕用字（兩個 char 的字）；曾使整次讀取中斷。
+    [Fact]
+    public void ARareCharacterDoesNotEndTheReading()
+    {
+        foreach (var c in "神𠀀石")
+            Assert.Equal(1, ZhText.Width(c.ToString()).Length);
+        Assert.NotNull(ZhText.Key("神聖石𠀀"));
+    }
+
     // A7：有市場價格的兌換類物品都能由繁中名稱對應回同一個英文名稱；同名多物是遊戲本身的歧義，逐項列出。
     [Theory]
     [InlineData("poe1", "poe1")]
