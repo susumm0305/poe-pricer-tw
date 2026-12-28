@@ -74,6 +74,23 @@ public class GroundTests
                 Assert.True(placed[i].Intersect(placed[j]) is var o && o.Width * o.Height <= 3 * 80);
     }
 
+    // 左右都被標籤夾住的：放到附近的空地，不蓋住任何標籤或其他價格牌。
+    [Fact]
+    public void ALabelWithoutRoomBesideItGetsATagNearby()
+    {
+        var labels = Enumerable.Range(0, 5).SelectMany(row => Enumerable.Range(0, 3).Select(col => new Rect(400 + col * 210, 300 + row * 34, 206, 32))).ToArray();
+        var places = TagLayout.Place(labels.Select(l => (l, new Size(80, 32))).ToArray(), labels, new Size(1280, 720));
+        var taken = new List<Rect>([.. labels, .. places.OfType<Rect>()]);
+        var blocked = labels.Zip(places).Where(p => p.Second is null).Select(p => p.First).ToArray();
+        Assert.NotEmpty(blocked);
+        foreach (var label in blocked)
+        {
+            var others = taken.ToArray();
+            var spot = Assert.NotNull(TagLayout.Near(label, new Size(200, 32), taken, new Size(1280, 720)));
+            Assert.All(others, t => Assert.True(spot.Intersect(t) is var o && o.Width * o.Height <= 3 * 200));
+        }
+    }
+
     // 辨識模型會輸出罕用字（兩個 char 的字）；曾使整次讀取中斷。
     [Fact]
     public void ARareCharacterDoesNotEndTheReading()

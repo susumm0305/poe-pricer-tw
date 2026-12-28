@@ -155,6 +155,15 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
                     (priced, around) = (Tracked, [.. Owner.Session.Around, .. Tracked.Select(t => t.Box)]);
             var tags = market is null ? [] : priced.Select(p => Tag(context.Settings, GroundValuer.Text(p.Price, market, options, now), new Box(p.Box.X, p.Box.Y, p.Box.Width, p.Box.Height), p.Price.Divine)).ToArray();
             var places = TagLayout.Place([.. tags.Select((t, i) => (priced[i].Box, new Size(t.Bounds.Width, t.Bounds.Height)))], around, frame.Image.Size());
+            // 夾在別的標籤中間、左右都沒有位置的：連同名稱放到最近的空地，貴的先放。
+            var taken = new List<Rect>([.. around, .. places.OfType<Rect>()]);
+            foreach (int i in Enumerable.Range(0, tags.Length).Where(i => places[i] is null).OrderByDescending(i => priced[i].Price.Low))
+            {
+                var item = priced[i].Price.Label.Item!;
+                string name = (item.Count > 1 ? $"{item.Count}x " : "") + item.Name.Shown + (item.Level is { } level ? $" {level}" : "");
+                tags[i] = Tag(context.Settings, $"{name}  {tags[i].Text}", tags[i].Bounds, priced[i].Price.Divine);
+                places[i] = TagLayout.Near(priced[i].Box, new Size(tags[i].Bounds.Width, tags[i].Bounds.Height), taken, frame.Image.Size());
+            }
             var labels = tags.Zip(places).Where(p => p.Second is not null).Select(p => p.First with { Bounds = new Box(p.Second!.Value.X, p.Second.Value.Y, p.Second.Value.Width, p.Second.Value.Height) }).ToArray();
             return new Picture(this, labels, null, Texts.Get("GroundShown", labels.Length), $"ground: {labels.Length} prices",
                 new { Ground = priced.Select(p => new { p.Price.Label.Text, Name = p.Price.Label.Item!.Name.English, p.Price.Label.Item.Count, p.Price.Low, p.Price.Divine }) });

@@ -41,7 +41,8 @@ public static class PlateFinder
         {
             var line = lines.FirstOrDefault(l => l[^1] is var last
                 && box.X - l.Max(b => b.Right) < Math.Min(last.Height, box.Height) * 1.2
-                && Math.Min(last.Bottom, box.Bottom) - Math.Max(last.Y, box.Y) > .6 * Math.Min(last.Height, box.Height)
+                // 同一個標籤的文字上下對齊；錯開三分之一個高度的是隔壁的標籤。
+                && Math.Abs(last.Y + last.Bottom - box.Y - box.Bottom) < .5 * Math.Min(last.Height, box.Height)
                 && Math.Max(last.Height, box.Height) < 1.6 * Math.Min(last.Height, box.Height));
             if (line is null)
                 lines.Add([box]);
@@ -116,7 +117,7 @@ public static class PlateFinder
         bool[] edge = new bool[width], lines = new bool[width];
         var straight = Edges(bgr, band);
         foreach (var e in straight)
-            if (!Panel(bgr, band, e))
+            if (!Panel(bgr, band, e) && !walls.Any(w => w.Top <= band.Y && w.Bottom >= band.Bottom && w.X >= from + e.From - 2 && w.X <= from + e.To + 2))
                 Array.Fill(lines, true, e.From, e.To - e.From + 1);
         foreach (var e in straight.Where(e => Bare(bgr, band, e.From, -1) && Bare(bgr, band, e.To, 1)))
             Array.Fill(edge, true, e.From, e.To - e.From + 1);
@@ -203,6 +204,29 @@ public static class PlateFinder
         return best;
     }
 
+    // 直線往底板的上方與下方都繼續延伸：是蓋住標籤的面板（物品欄、倉庫）的邊緣，不是標籤的外框。
+    private static unsafe bool Panel(Mat bgr, Rect band, (int From, int To) line)
+    {
+        bool Goes(int from, int to)
+        {
+            int seen = 0, same = 0;
+            for (int y = Math.Max(0, from); y < Math.Min(bgr.Height, to); y++, seen++)
+            {
+                byte* row = (byte*)bgr.Ptr(y);
+                int most = 0;
+                for (int x = Math.Max(1, band.X + line.From); x <= Math.Min(bgr.Width - 2, band.X + line.To); x++)
+                    for (int c = 0; c < 3; c++)
+                        most = Math.Max(most, Math.Abs(row[(x - 1) * 3 + c] - row[(x + 1) * 3 + c]));
+                if (most >= LeastContrast * 2) // 雜亂的地面幾乎每一列都有 LeastContrast
+                    same++;
+            }
+            return seen == 0 || same >= seen * .85;
+        }
+        // 上下各兩個標籤高：堆在一起的兩三個標籤，邊緣也常常剛好對齊。
+        int reach = band.Height * 2;
+        return Goes(band.Y - 4 - reach, band.Y - 4) && Goes(band.Bottom + 4, band.Bottom + 4 + reach);
+    }
+
     // 面板（物品欄、倉庫）的左右邊緣：貫穿畫面三成以上高度、幾乎每一列都有明顯變化的垂直直線。
     // 標籤的外框只有幾十個像素高；地面的紋理斷斷續續，連不成這麼長。方向不必一致：旁邊貼著亮色標籤時明暗會反過來。
     private static unsafe List<(int X, int Top, int Bottom)> Walls(Mat bgr)
@@ -237,28 +261,6 @@ public static class PlateFinder
             }
         }
         return found;
-    }
-
-    // 直線往底板的上方與下方都繼續延伸：是蓋住標籤的面板（物品欄、倉庫）的邊緣，不是標籤的外框。
-    private static unsafe bool Panel(Mat bgr, Rect band, (int From, int To) line)
-    {
-        bool Goes(int from, int to)
-        {
-            int seen = 0, same = 0;
-            for (int y = Math.Max(0, from); y < Math.Min(bgr.Height, to); y++, seen++)
-            {
-                byte* row = (byte*)bgr.Ptr(y);
-                int most = 0;
-                for (int x = Math.Max(1, band.X + line.From); x <= Math.Min(bgr.Width - 2, band.X + line.To); x++)
-                    for (int c = 0; c < 3; c++)
-                        most = Math.Max(most, Math.Abs(row[(x - 1) * 3 + c] - row[(x + 1) * 3 + c]));
-                if (most >= LeastContrast)
-                    same++;
-            }
-            return seen == 0 || same >= seen * .85;
-        }
-        int reach = band.Height / 2;
-        return Goes(band.Y - 4 - reach, band.Y - 4) && Goes(band.Bottom + 4, band.Bottom + 4 + reach);
     }
 
     // 底板的左右範圍（相對於 band.X）。底板最上與最下的幾列沒有筆畫，顏色從頭到尾一致；一離開底板就變成
