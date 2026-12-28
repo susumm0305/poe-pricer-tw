@@ -36,7 +36,8 @@ public record Price(decimal Divine, decimal ExaltedPerDivine, int? Listings, str
         {
             "div" => Divine.ToString("0.00", CultureInfo.InvariantCulture) + " div",
             "chaos" => Chaos.ToString("0.##", CultureInfo.InvariantCulture) + " chaos",
-            _ => Exalted.ToString("0.#", CultureInfo.InvariantCulture) + " ex",
+            // Not "0 ex": it is worth something.
+            _ => (Exalted is > 0 and < .05m ? "<0.1" : Exalted.ToString("0.#", CultureInfo.InvariantCulture)) + " ex",
         };
 }
 

@@ -97,6 +97,16 @@ public class MarketTests
         Assert.StartsWith("~", GroundValuer.Text(GroundValuer.Value(Label("Mark of Silas", "StackableCurrency"), book, All), book, All, At));
     }
 
+    [Fact] // 很便宜的不寫成 0
+    public void ASmallPriceIsNotWrittenAsZero()
+    {
+        var book = new MarketBook(GameId.Poe2, "Now");
+        book.Use(new ExchangeTrades(GameId.Poe2, [Hour("Now", (Div, Ex, 350000, 1000), ("Rare", Ex, 40, 1000), ("Gem", Ex, 60, 1000))], Ids));
+        string Text(string name) => GroundValuer.Text(GroundValuer.Value(Label(name, "StackableCurrency"), book, All), book, All, At);
+        Assert.StartsWith("<0.1 ", Text("Orb of Annulment"));
+        Assert.StartsWith("0.1 ", Text("Uncut Skill Gem (Level 18)"));
+    }
+
     [Fact] // 別的聯盟的成交不算；沒有神聖石匯率時整份不採用
     public void TradesOfAnotherLeagueAreLeftOut()
     {
