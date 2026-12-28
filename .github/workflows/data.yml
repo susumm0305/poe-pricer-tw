@@ -1,0 +1,68 @@
+name: Data
+
+# 定期檢查兩款遊戲的版本，重建官方中英名稱資料並放到「data」這個預先發行版；程式從那裡更新名稱，與程式更新分開。
+# 建置時的檢查不通過就不發佈，已發佈的舊版資料保持有效。排程只在預設分支生效；開發分支推送時只試跑、不發佈。
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['tools/tw/build_data.mjs', 'tools/tw/export_panels.mjs', 'tools/tw/panel_texts.py', 'tools/tw/package-lock.json', '.github/workflows/data.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  names:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Published data
+        run: |
+          mkdir -p out
+          gh release download data --dir out --clobber || cp data/tw/manifest.json data/tw/names-*.json out/
+          cp out/manifest.json before.json
+      - name: Build
+        id: build
+        run: |
+          npm ci --prefix tools/tw --no-audit --no-fund
+          # 一款遊戲失敗時另一款仍可發佈；失敗會在最後讓這次執行標示為失敗。
+          node tools/tw/build_data.mjs --out out --cache .cache && echo "failed=" >> "$GITHUB_OUTPUT" || echo "failed=1" >> "$GITHUB_OUTPUT"
+          cat out/manifest.json
+          python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          old, new = json.load(open('before.json')), json.load(open('out/manifest.json'))
+          for game, entry in new['games'].items():
+              was = old['games'].get(game, {})
+              print(f"- {game}：版本 {was.get('patch')} → {entry['patch']}，物品 {was.get('items')} → {entry['items']}，傳奇 {was.get('uniques')} → {entry['uniques']}")
+          PY
+      # 面板文字隨程式發佈；遊戲改版後若與儲存庫不同，在摘要提醒，由下一次程式更新處理。
+      - name: Panel texts
+        continue-on-error: true
+        run: |
+          patch=$(python3 -c "import json; print(json.load(open('out/manifest.json'))['games']['poe2']['patch'])")
+          node tools/tw/export_panels.mjs "$patch" "$PWD/.cache/panels" > /dev/null
+          python3 tools/tw/panel_texts.py .cache/panels
+          git diff --stat --exit-code data/tw/panels-poe2.json || echo "- ⚠️ POE2 面板文字與遊戲 $patch 不同，需要更新 data/tw/panels-poe2.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish
+        if: github.event_name != 'push'
+        run: |
+          if cmp -s before.json out/manifest.json && gh release view data > /dev/null 2>&1; then echo "沒有變更"; exit 0; fi
+          gh release view data > /dev/null 2>&1 || gh release create data --prerelease --target "$GITHUB_SHA" --title "名稱資料（自動更新）" --notes "兩款遊戲的官方中英名稱，由 GitHub Actions 自動更新，供程式下載。這不是程式的安裝檔。"
+          # 先放名稱、最後放 manifest：程式以 manifest 的雜湊核對，中途下載到的不一致會被拒絕並保留舊版。
+          gh release upload data out/names-*.json --clobber
+          gh release upload data out/manifest.json --clobber
+      - name: Result
+        if: steps.build.outputs.failed == '1'
+        run: exit 1

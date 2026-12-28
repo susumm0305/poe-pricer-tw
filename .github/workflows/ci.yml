@@ -39,9 +39,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           dotnet run --project tests/PoeTw.WinTests -c Release
       - name: Texts
+        if: ${{ !cancelled() }}
         run: python tools/tw/language.py check
       # 每一頁設定畫面存成圖片，供人工檢查繁中介面。
       - name: Window pictures
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory pictures | Out-Null
@@ -58,6 +60,32 @@ jobs:
           name: window-pictures
           path: pictures
           retention-days: 14
+
+  # 可直接安裝的程式（下載後解壓縮執行 Setup.exe），並在乾淨的 Windows 上實際安裝、啟動、解除安裝一次。
+  installer:
+    needs: [windows, scenes]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Pack
+        shell: pwsh
+        run: ./tools/tw/package.ps1
+      - name: Install, start, uninstall
+        shell: pwsh
+        run: ./tools/tw/try_installer.ps1 -Setup (Get-ChildItem dist -Filter *Setup.exe).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: poe-pricer-tw-installer
+          path: |
+            dist/*Setup.exe
+            dist/SHA256SUMS.txt
+          compression-level: 0
 
   # 以官方名稱與遊戲字型合成的畫面量測辨識指標（docs/tw/ACCEPTANCE.md 的 A 組），未達標即失敗。
   scenes:

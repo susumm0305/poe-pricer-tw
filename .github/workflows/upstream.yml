@@ -1,0 +1,74 @@
+name: Upstream
+
+# 每週檢查原版 poe2pricer 的新版本：自動合併到獨立分支、建置並跑完全部測試，結果寫成 Issue。
+# 不會合併到主分支，也不會發佈；有衝突或測試失敗時主分支與已發佈的版本都不受影響。
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  PYTHONUTF8: 1
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  sync:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Merge
+        id: merge
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          set +e
+          tools/tw/sync_upstream.sh > report.txt 2>&1; code=$?
+          cat report.txt
+          echo "result=$(tail -1 report.txt)" >> "$GITHUB_OUTPUT"
+          echo "tag=$(grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' report.txt | head -1)" >> "$GITHUB_OUTPUT"
+          [ $code -eq 0 ] || [ $code -eq 2 ]
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        if: steps.merge.outputs.result == 'merged'
+        with:
+          global-json-file: global.json
+      - name: Build and test
+        id: test
+        if: steps.merge.outputs.result == 'merged'
+        continue-on-error: true
+        run: |
+          set -e
+          python tools/tw/fetch_models.py
+          dotnet build src/Poe2Pricer.App -c Release --nologo
+          dotnet run --project tests/PoeTw.Tests -c Release
+          dotnet run --project tests/PoeTw.WinTests -c Release
+          python tools/tw/language.py check
+      - name: Report
+        if: steps.merge.outputs.result != 'up-to-date'
+        env:
+          TAG: ${{ steps.merge.outputs.tag }}
+          RESULT: ${{ steps.merge.outputs.result }}
+          TESTS: ${{ steps.test.outcome }}
+        run: |
+          title="上游 poe2pricer $TAG"
+          if [ "$(gh issue list --state all --search "$title in:title" --json title --jq "[.[]|select(.title==\"$title\")]|length")" != 0 ]; then echo '已回報過'; exit 0; fi
+          {
+            if [ "$RESULT" = merged ]; then
+              git push origin "HEAD:refs/heads/upstream/$TAG"
+              [ "$TESTS" = success ] && echo "已合併到分支 \`upstream/$TAG\`，建置與全部測試通過。實機確認後再合併到主分支並發佈。" || echo "已合併到分支 \`upstream/$TAG\`，但建置或測試**未通過**，不可發佈。"
+            else
+              echo '自動合併有衝突，需要處理後才能更新；主分支與已發佈的版本不受影響。'
+            fi
+            echo; echo "執行紀錄：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo; echo '```'; tail -c 6000 report.txt; echo '```'
+          } > body.md
+          gh issue create --title "$title" --body-file body.md

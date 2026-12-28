@@ -34,6 +34,22 @@ public static class Program
     // What Run gives when the program is to be started again (settings restored or reset).
     private const int Restart = 77;
 
+    // Uninstalled means nothing is left behind: the entry in the autostart, and the program's own
+    // folder with settings, prices, names and recordings (an update does not come through here).
+    private static void Uninstalled()
+    {
+        Autostart.Windows().Apply(false, "");
+        try
+        {
+            if (Path.GetFileName(Settings.Folder) == AppInfo.FolderName && Directory.Exists(Settings.Folder))
+                Directory.Delete(Settings.Folder, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A file still open stays; the setup must not fail over it.
+        }
+    }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -42,7 +58,7 @@ public static class Program
         // that starts the program with Windows goes too. A version downloaded but not installed
         // (the click's restart failed, the process was ended) is not installed at the next start
         // by itself: nothing is installed without a click (review before 1.2.0).
-        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).OnBeforeUninstallFastCallback(_ => Autostart.Windows().Apply(false, "")).Run();
+        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).OnBeforeUninstallFastCallback(_ => Uninstalled()).Run();
         Mutex? single = null;
         EventWaitHandle? showRequest = null;
         bool again = false;

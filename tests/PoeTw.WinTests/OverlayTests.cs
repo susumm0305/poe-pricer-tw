@@ -68,7 +68,7 @@ public sealed class OverlayTests : IDisposable
             ["lines"] = new JsonArray([.. items.Select(i => new JsonObject { ["id"] = i.Id, ["primaryValue"] = 7 })]),
         };
         var book = new MarketBook(game, "Test");
-        book.Add(new("Currency", MarketKind.Exchange), body, DateTimeOffset.UtcNow);
+        book.Add(new("Currency", MarketKind.Exchange), JsonNode.Parse(body.ToJsonString())!, DateTimeOffset.UtcNow);
         return book;
     }
 
