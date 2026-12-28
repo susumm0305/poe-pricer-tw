@@ -102,6 +102,11 @@ public sealed class OverlayEngine : IDisposable
     // A picture taken by key press is being read, or its prices are still loading: what the
     // player does meanwhile already makes its places wrong.
     private bool reading;
+    // Reading by key press, over the game: a line that says the picture is being read, or why
+    // nothing is shown — the player cannot see the program's window. NoticeUntil: when it goes;
+    // null while nothing stands or the reading has not ended.
+    private (Box Screen, double Scale, int Width, int Height)? noticePlace;
+    private DateTimeOffset? noticeUntil;
     private bool Automatic => settings.AutomaticReading;
 
     // Nothing is captured while set: the diagnosis measures the game's frame rate without us.
@@ -186,7 +191,16 @@ public sealed class OverlayEngine : IDisposable
                 generation++;
             log("not shown: the player moved while the picture was read");
             Status?.Invoke(new(Texts.Get("ReadMoved")));
+            Notice(Texts.Get("ReadMoved"), stays: true);
             return;
+        }
+        if (open is null && noticeUntil is { } until && screen.InFront && time.GetUtcNow() < until)
+            return;
+        if (noticeUntil is not null)
+        {
+            noticeUntil = null;
+            if (open is null)
+                HideOverlay();
         }
         if (Automatic || open is null)
         {
@@ -560,9 +574,15 @@ public sealed class OverlayEngine : IDisposable
             hiddenByKey = true;
             Hide();
         }
+        else if (reading)
+        {
+            // This press is being answered already: reading takes about a second, and whoever
+            // presses again meanwhile wants the prices, not to take the first press back.
+        }
         else if (busy)
         {
-            keyWaiting = !keyWaiting;
+            // By key alone a look given up (the player moved) may still be ending: read again after it.
+            keyWaiting = !Automatic || !keyWaiting;
             hiddenByKey = false;
             generation++;
         }
@@ -648,6 +668,17 @@ public sealed class OverlayEngine : IDisposable
                 long capture = w.ElapsedMilliseconds;
                 if (quiet && captured is not null)
                     PaceScan(capture);
+                if (!quiet && captured is not null)
+                {
+                    var place = (captured.ScreenBounds, captured.Scale, captured.Image.Width, captured.Image.Height);
+                    Enqueue(() =>
+                    {
+                        noticePlace = place;
+                        if (reading && started == generation)
+                            Notice(Texts.Get("Reading"), stays: false);
+                        return Task.CompletedTask;
+                    });
+                }
                 try
                 {
                     var seen = captured is null ? null : await windows.LookAsync(captured, context, wanted);
@@ -674,8 +705,13 @@ public sealed class OverlayEngine : IDisposable
             if (frame is null || found is null)
             {
                 frame?.Dispose();
-                if (!quiet)
-                    Status?.Invoke(new(frame is null ? Texts.Get("GameNotFound") : windows.Nothing ?? Texts.Get("NoWindowDetected")));
+                if (!quiet && started == generation)
+                {
+                    var why = frame is null ? Texts.Get("GameNotFound") : windows.Nothing ?? Texts.Get("NoWindowDetected");
+                    Status?.Invoke(new(why));
+                    if (!Automatic)
+                        Notice(why, stays: true);
+                }
                 return;
             }
             if (started != generation)
@@ -699,14 +735,37 @@ public sealed class OverlayEngine : IDisposable
                 return;
             if (Automatic)
                 StartChecks();
+            // Items, but no price to show: nothing stands that the next press could hide.
+            else if (lastLabels.Length == 0 && lastMarks.Length == 0 && lastRumours is null && open is { Window: Ground.GroundGameWindow })
+            {
+                Hide();
+                Notice(Texts.Get("NothingPriced"), stays: true);
+            }
             else
                 Settle();
         }
         finally
         {
             reading = false;
+            // The line that says "reading" goes with the reading, whatever ended it.
+            if (!Automatic && open is null && noticeUntil is null && visible)
+                HideOverlay();
             Release();
         }
+    }
+
+    // stays: for a moment, to be read; else until the reading ends.
+    private void Notice(string text, bool stays)
+    {
+        if (noticePlace is not { } place || !screen.InFront)
+            return;
+        double size = Math.Clamp(settings.GroundFontSize, 10, 40);
+        int width = (int)Math.Ceiling(text.Sum(c => c > 0x2E80 ? 1 : .58) * size + 12);
+        var line = new Label(new Box(Math.Max(0, (place.Width - width) / 2), place.Height / 7, width, (int)Math.Ceiling(size * 1.5)), text, null, "low", Tier.Normal, false, Tag: size);
+        Show(new Scene(place.Screen, [line], null, place.Scale));
+        noticeUntil = stays ? time.GetUtcNow() + Tuning.Control.NoticeStands : null;
+        if (stays)
+            settled.Change(Tuning.Control.SettledEvery, Tuning.Control.SettledEvery);
     }
 
     // Labels for the open window on this frame, drawn when the game is in front (else kept:

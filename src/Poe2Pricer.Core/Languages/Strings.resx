@@ -1121,6 +1121,12 @@ You use this at your own risk. Every price is available by key as well.</value>
   <data name="ReadMoved" xml:space="preserve">
     <value>Not shown: you moved or clicked while the picture was being read. Press the key again.</value>
   </data>
+  <data name="Reading" xml:space="preserve">
+    <value>Reading… please stand still</value>
+  </data>
+  <data name="NothingPriced" xml:space="preserve">
+    <value>Items recognised, but none has a price to show (no market price, or below your minimum).</value>
+  </data>
   <data name="NothingWritten" xml:space="preserve">
     <value>No text found in the picture of the game.</value>
   </data>

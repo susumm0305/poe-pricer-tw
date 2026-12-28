@@ -1182,6 +1182,8 @@ public static class Tuning
         // prices of a panel stand at most (the ground's: Settings.ManualSeconds). Not long: a
         // panel scrolled or closed in a way PlayerInput does not see keeps the old prices.
         public static readonly TimeSpan SettledEvery = TimeSpan.FromMilliseconds(50);
+        // A line over the game that says why nothing is shown (OverlayEngine.Notice).
+        public static readonly TimeSpan NoticeStands = TimeSpan.FromSeconds(3);
         public static readonly TimeSpan PanelStands = TimeSpan.FromSeconds(20);
         public static readonly TimeSpan FollowEvery = TimeSpan.FromSeconds(1);
 

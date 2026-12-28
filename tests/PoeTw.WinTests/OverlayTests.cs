@@ -77,6 +77,40 @@ public sealed class OverlayTests : IDisposable
         return book;
     }
 
+    // 辨識要一秒左右，等不及連按的每一次都不能取消前一次；沒有價格可顯示時，下一次按鍵要重新讀取，不是「隱藏」。
+    [Fact]
+    public async Task PressingAgainNeverTakesThePricesAway()
+    {
+        var told = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "ground-poe1.json")))!["labels"]!.AsArray();
+        var none = new Prices(Market(GameId.Poe1, []));
+        var all = new Prices(Market(GameId.Poe1, told.Select(l => (string?)l!["english"]).OfType<string>()));
+        var settings = new Settings { GroundMinimum = 0 };
+        var screen = new Still(GameId.Poe1);
+        foreach (var prices in new[] { all, none })
+        {
+            screen.Captures = 0;
+            using var ground = new GroundGameWindow(readers, () => prices.Ready, settings, TimeProvider.System);
+            using var engine = new OverlayEngine(GameWindows.Standard(pipeline, ground: ground), screen, prices, () => RumourBook.LoadCached(), settings, TimeProvider.System, _ => { });
+            Scene? drawn = null;
+            engine.Draw += s => drawn = s;
+            engine.Toggle();
+            await Task.Delay(120, TestContext.Current.CancellationToken);
+            engine.Toggle();
+            await Task.Delay(60, TestContext.Current.CancellationToken);
+            engine.Toggle();
+            await engine.IdleAsync();
+            Assert.Equal(1, screen.Captures);
+            Assert.True(prices == all ? drawn is { Labels.Length: > 1 } : drawn is { Labels: [{ Text: var why }] } && why == Texts.Get("NothingPriced"));
+            if (prices == all)
+                continue;
+            engine.Toggle();
+            await engine.IdleAsync();
+            Assert.Equal(2, screen.Captures);
+            await Task.Delay(Tuning.Control.NoticeStands + TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+            Assert.Null(drawn); // 提示會自己消失
+        }
+    }
+
     [Theory] // 價格還在載入時玩家已經走開：畫面上的位置不再正確，不能畫出來
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -91,7 +125,7 @@ public sealed class OverlayTests : IDisposable
         using var engine = new OverlayEngine(GameWindows.Standard(pipeline, ground: ground), screen, prices, () => RumourBook.LoadCached(), settings, TimeProvider.System, _ => { });
         bool acted = false, drew = false;
         engine.PlayerActed = () => Interlocked.Exchange(ref acted, false);
-        engine.Draw += s => drew |= s is { Labels.Length: > 0 };
+        engine.Draw += s => drew |= s is { Labels.Length: > 1 }; // 一行提示不算
         engine.Toggle();
         await Task.Delay(3000, TestContext.Current.CancellationToken);
         Assert.False(drew);
