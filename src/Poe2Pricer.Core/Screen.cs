@@ -218,7 +218,18 @@ public sealed class WindowsGameScreen : IGameScreen, IDisposable
 
     // The capture of the window stays open between two pictures (automatic reading). Reading by
     // key press opens it for each press: see GameCapture.EndWindowCapture.
-    public bool KeepCapturing { get; set; }
+    public bool KeepCapturing
+    {
+        get => keepCapturing;
+        set
+        {
+            keepCapturing = value;
+            if (!value)
+                GameCapture.EndWindowCapture();
+        }
+    }
+
+    private volatile bool keepCapturing;
 
     private GameCapture.Frame? CaptureOnce(Box? area)
     {

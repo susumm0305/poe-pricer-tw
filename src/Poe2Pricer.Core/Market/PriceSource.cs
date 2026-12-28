@@ -102,8 +102,8 @@ public sealed class NinjaPrices : IPrices, IDisposable
         {
             if (current is { } book)
                 return book;
-            waiting ??= new TaskCompletionSource<PriceBook>(TaskCreationOptions.RunContinuationsAsynchronously);
-            next = waiting.Task;
+            // Failed already: nobody would end the wait any more.
+            next = loading is { IsFaulted: true } failed ? failed : (waiting ??= new TaskCompletionSource<PriceBook>(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         }
         return await next;
     }
