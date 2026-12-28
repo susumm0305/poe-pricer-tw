@@ -51,7 +51,7 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
     {
         var found = new GroundText[plates.Count][];
         Parallel.For(0, plates.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = Known(Levelled(bgr, ReadLine(bgr, plates[i].Box)), plates[i]));
-        return found.SelectMany(f => f).ToList();
+        return Words(found.SelectMany(f => f).ToList());
     }
 
     // 底板的盡頭離文字有多遠：半透明的底板透出地面的紋理時，逐行看顏色量不到留白，但底板本身還在。
@@ -116,9 +116,10 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         if ((matches is [{ Item: null }] || matches.Count > 1 && matches.Any(m => m.Doubt == Doubt.Unclear)) && Gap(crop, read) is { } gap)
         {
             var (left, right) = (ReadLine(bgr, box with { Width = gap }), ReadLine(bgr, new Rect(box.X + gap, box.Y, box.Width - gap, box.Height)));
-            // 英文單字之間也有空格：「Spark Wrath」是稀有物品的名稱，不是寶石 Wrath。單字的名稱旁邊若是認不出來的字，不能確定是兩個標籤。
+            // 英文單字之間也有空格：「Spark Wrath」是稀有物品的名稱，不是寶石 Wrath。也有「Wrath Bane」這種兩個字各自都是寶石的。
+            // 中間看不到底板的邊界時，單字的名稱不能確定是一個標籤。
             if (left.Length > 0 && right.Length > 0 && !ZhText.Chinese(read.Text))
-                (left[^1], right[0]) = (Alone(left[^1], right[0]), Alone(right[0], left[^1]));
+                (left[^1], right[0]) = (Alone(left[^1]), Alone(right[0]));
             return [.. left, .. right];
         }
         double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -129,8 +130,18 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         return matches.Select((m, i) => new GroundText(Around(box, read, m), read.Text, read.Confidence, m, ms) { Before = i == 0 ? before : null, After = i == matches.Count - 1 ? after : null }).ToArray();
     }
 
-    private static GroundText Alone(GroundText text, GroundText beside) =>
-        text.Item is { Count: 1 } item && !item.Name.Shown.Contains(' ') && beside.Item is null ? text with { Match = text.Match with { Item = null, Doubt = Doubt.Unclear } } : text;
+    // 同樣的情況也會在找底板時就被切成兩塊：同一列、緊鄰著認不出來的英文字的單字名稱，不能確定是一個標籤。
+    private static List<GroundText> Words(List<GroundText> texts)
+    {
+        bool Beside(GroundText a, GroundText b) =>
+            Math.Min(a.Box.Bottom, b.Box.Bottom) - Math.Max(a.Box.Y, b.Box.Y) > Math.Min(a.Box.Height, b.Box.Height) * .6
+            && Math.Max(a.Box.X, b.Box.X) - Math.Min(a.Box.Right, b.Box.Right) < Math.Min(a.Box.Height, b.Box.Height) * .5;
+        return [.. texts.Select(t => t.Item is not null && !ZhText.Chinese(t.Text) && texts.FirstOrDefault(o => o.Item is null && o.Text.Any(char.IsAsciiLetter) && Beside(t, o)) is not null ? Alone(t) : t)];
+    }
+
+    // 單字的英文名稱：不確定。
+    private static GroundText Alone(GroundText text) =>
+        text.Item is { Count: 1 } item && !item.Name.Shown.Contains(' ') ? text with { Match = text.Match with { Item = null, Doubt = Doubt.Unclear } } : text;
 
     // 頭尾的字緊貼外框，表示標籤被切斷：「x20」只剩「x2」，價格會差十倍，寧可不顯示。
     private static bool Cut(Mat crop, LineRead read)
