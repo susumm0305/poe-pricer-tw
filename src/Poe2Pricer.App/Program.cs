@@ -236,7 +236,6 @@ public static class Program
         var windows = GameWindows.Standard(pipeline, trade, chain, ground);
         using var engine = new OverlayEngine(windows, screen, prices, () => rumourBook, settings, TimeProvider.System, FileLog.Write, chain, explosives);
         using var input = new PlayerInput(app.Dispatcher);
-        engine.PlayerActed = input.Acted;
         chain.Changed += engine.ChainChanged;
         using var chainTracker = new ChainTracker(chain, FileLog.Write);
         // A rumour panel read before the lines were drawn has lines without a name, and on a
@@ -430,6 +429,11 @@ public static class Program
         // The gamepad's cancel button, read like Esc, and its confirm button (GamepadWatch).
         using var pad = new GamepadWatch { Active = () => screen.InFront, Cancel = () => engine.Escaped("the gamepad's cancel button"), Confirm = () => engine.Confirmed("the gamepad's confirm button"), Log = FileLog.Write };
         engine.GamepadReadable = () => pad.Readable;
+        engine.WatchPlayer = () =>
+        {
+            pad.Used();
+            input.Watch();
+        };
         engine.PlayerActed = () => pad.Used() | input.Acted();
         using var foreground = new ForegroundWatcher();
         foreground.Changed += engine.ForegroundChanged;

@@ -105,7 +105,7 @@ public sealed class ReviewTests
     {
         using var desk = new Desk();
         using var input = desk.Dispatcher.Invoke(() => new PlayerInput(desk.Dispatcher));
-        input.Acted();
+        input.Watch();
         bool Within(int ms)
         {
             bool acted = false;

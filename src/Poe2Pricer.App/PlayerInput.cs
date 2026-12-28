@@ -16,25 +16,28 @@ public sealed class PlayerInput : IDisposable
     // (inventory), Page Up, Page Down.
     private static readonly int[] Watched = [0x01, 0x02, 0x04, 0x05, 0x06, 0x57, 0x41, 0x53, 0x44, 0x25, 0x26, 0x27, 0x28, 0x20, 0x1B, 0x0D, 0x09, 0x49, 0x21, 0x22];
 
-    // A key already held when the labels came (walking while pressing the hotkey) counts after a
-    // while, so that the prices can be read at all.
-    private static readonly TimeSpan HeldCounts = TimeSpan.FromSeconds(1.5);
+    // A key already held at the press of the hotkey (stopping from a walk, the end of a click)
+    // counts after this: whoever walks on is no longer where the picture was taken.
+    private static readonly TimeSpan HeldCounts = TimeSpan.FromSeconds(.3);
 
     private readonly long[] heldSince = new long[Watched.Length];
     private long askedAt;
 
     private readonly Dispatcher dispatcher;
     private readonly DispatcherTimer rest;
-    private HwndSource? window;
+    private readonly HwndSource window;
     private bool listening; // on the dispatcher's thread
     private int wheel;
     // How the raw input answers (tests): registered or the error of Windows, what came.
     internal string Heard { get; private set; } = "not asked";
     private int messages;
 
+    // On the dispatcher's thread.
     public PlayerInput(Dispatcher dispatcher)
     {
         this.dispatcher = dispatcher;
+        window = new HwndSource(new HwndSourceParameters("poe-pricer-tw wheel") { ParentWindow = -3 /* HWND_MESSAGE */, WindowStyle = 0, Width = 0, Height = 0 });
+        window.AddHook(Message);
         rest = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
         {
             if (Environment.TickCount64 - Interlocked.Read(ref askedAt) > 1000)
@@ -42,30 +45,38 @@ public sealed class PlayerInput : IDisposable
         }, dispatcher) { IsEnabled = false };
     }
 
+    // From now on: what was done before counts no more, what is held now was held before.
+    public void Watch()
+    {
+        long now = Environment.TickCount64;
+        Interlocked.Exchange(ref askedAt, now);
+        dispatcher.BeginInvoke(DispatcherPriority.Send, () => Listen(true));
+        for (int i = 0; i < Watched.Length; i++)
+            heldSince[i] = (GetAsyncKeyState(Watched[i]) & 0x8000) != 0 ? now : 0;
+        Interlocked.Exchange(ref wheel, 0);
+    }
+
+    // Since Watch or the last question. No time is taken for "long ago" here: while the picture
+    // is being read the processor is busy and the questions can be far apart.
     public bool Acted()
     {
         long now = Environment.TickCount64;
-        // Not asked for a while: a new set of labels, what is held now was held before them.
-        bool anew = now - Interlocked.Exchange(ref askedAt, now) > 400;
-        if (anew)
-            dispatcher.BeginInvoke(() => Listen(true));
-        bool acted = Interlocked.Exchange(ref wheel, 0) != 0 && !anew;
+        Interlocked.Exchange(ref askedAt, now);
+        bool acted = Interlocked.Exchange(ref wheel, 0) != 0;
         for (int i = 0; i < Watched.Length; i++)
         {
             short state = GetAsyncKeyState(Watched[i]);
             if ((state & 0x8000) == 0)
             {
-                // Pressed and released between two questions.
-                acted |= !anew && (state & 1) != 0;
+                // Pressed and released between two questions; one let go that was held is none.
+                acted |= heldSince[i] == 0 && (state & 1) != 0;
                 heldSince[i] = 0;
             }
             else if (heldSince[i] == 0)
             {
                 heldSince[i] = now;
-                acted |= !anew;
+                acted = true;
             }
-            else if (anew)
-                heldSince[i] = now;
             else
                 acted |= now - heldSince[i] > HeldCounts.TotalMilliseconds;
         }
@@ -77,11 +88,6 @@ public sealed class PlayerInput : IDisposable
     {
         if (on == listening)
             return;
-        if (window is null)
-        {
-            window = new HwndSource(new HwndSourceParameters("poe-pricer-tw wheel") { ParentWindow = -3 /* HWND_MESSAGE */, WindowStyle = 0, Width = 0, Height = 0 });
-            window.AddHook(Message);
-        }
         var mouse = new RAWINPUTDEVICE { UsagePage = 1, Usage = 2, Flags = on ? 0x100u /* RIDEV_INPUTSINK */ : 1u /* RIDEV_REMOVE */, Target = on ? window.Handle : 0 };
         bool done = RegisterRawInputDevices([mouse], 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>());
         Heard = done ? $"registered {on}" : $"error {Marshal.GetLastWin32Error()}";
@@ -113,7 +119,7 @@ public sealed class PlayerInput : IDisposable
         }
         rest.Stop();
         Listen(false);
-        window?.Dispose();
+        window.Dispose();
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct RAWINPUTDEVICE { public ushort UsagePage, Usage; public uint Flags; public nint Target; }

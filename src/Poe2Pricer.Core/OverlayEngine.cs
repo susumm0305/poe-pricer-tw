@@ -113,6 +113,8 @@ public sealed class OverlayEngine : IDisposable
     // The player pressed a mouse button or a movement key since this was last asked (PlayerInput);
     // asked only while something read by key press is shown.
     public Func<bool> PlayerActed { get; set; } = () => false;
+    // Counting starts anew: a picture is taken now.
+    public Action WatchPlayer { get; set; } = () => { };
     private Settings settings;
 
     // Only touched on the control's thread.
@@ -634,7 +636,7 @@ public sealed class OverlayEngine : IDisposable
             var total = Stopwatch.StartNew();
             if (!Automatic)
             {
-                PlayerActed(); // what was pressed before counts no more
+                WatchPlayer(); // what was pressed before counts no more
                 reading = true;
                 settled.Change(Tuning.Control.SettledEvery, Tuning.Control.SettledEvery);
             }
