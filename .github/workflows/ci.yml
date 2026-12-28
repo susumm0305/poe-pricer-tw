@@ -26,23 +26,35 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           global-json-file: global.json
+      - name: OCR models
+        run: python tools/tw/fetch_models.py
       - name: Build
         run: dotnet build src/Poe2Pricer.App -c Release -p:RestoreLockedMode=true --nologo
+      - name: Tests
+        run: dotnet run --project tests/PoeTw.Tests -c Release
 
-  probe:
-    runs-on: windows-2025
-    timeout-minutes: 20
+  # 以官方名稱與遊戲字型合成的畫面量測辨識指標（docs/tw/ACCEPTANCE.md 的 A 組），未達標即失敗。
+  scenes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - name: Windows OCR zh-TW
-        shell: powershell
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Models, font and scenes
         run: |
-          Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.Name -match 'en-US|zh-TW' } | Format-Table Name, State
-          Add-WindowsCapability -Online -Name 'Language.OCR~~~zh-TW~0.0.1.0' | Out-String
-          Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.Name -match 'en-US|zh-TW' } | Format-Table Name, State
-      - name: Network
+          python3 tools/tw/fetch_models.py
+          curl -sfL -o /tmp/noto.otf https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/TraditionalChinese/NotoSansCJKtc-Regular.otf
+          echo "dce08bd4fd91aa8aa76ed8fea4b694c2dfb8550f67871e326843212ddbeb88b4  /tmp/noto.otf" | sha256sum -c
+          pip install --quiet --break-system-packages pillow==13.0.0 numpy==2.5.3
+          python3 tools/tw/make_scenes.py --data data/tw --priced tests/fixtures/priced-names.json --font /tmp/noto.otf --out /tmp/scenes --count 10 --seed ${{ github.run_number }}
+      - name: Bench
+        run: dotnet run --project src/PoeTw.Replay -c Release -- bench /tmp/scenes --list --gate --json=/tmp/bench.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        shell: bash
-        run: |
-          for u in https://poe.ninja/poe1/api/economy/leagues https://poe.ninja/poe2/api/economy/leagues https://www.pathofexile.com/api/trade2/data/leagues; do
-            curl -s -o /dev/null -w "%{http_code} $u\n" -A 'poe-price-overlay/ci' "$u" || true
-          done
+        with:
+          name: bench
+          path: /tmp/bench.json

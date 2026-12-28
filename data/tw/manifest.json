@@ -1,0 +1,23 @@
+{
+ "games": {
+  "poe2": {
+   "patch": "1.0.1.2.2",
+   "file": "names-poe2.json",
+   "sha256": "bcc851188666b52020e79c1afb9cff63ae89b2d14bd3dd0309b4c0c4e4a3fe03",
+   "size": 354169,
+   "items": 4952,
+   "uniques": 1837,
+   "built": "2026-12-28T09:09:25.772Z"
+  },
+  "poe1": {
+   "patch": "3.30.0.9.2",
+   "file": "names-poe1.json",
+   "sha256": "10c598bd0b806d371d919fbac74d0c87b1073d3fa9a9028d09845a4431f8123d",
+   "size": 320210,
+   "items": 4482,
+   "uniques": 1641,
+   "built": "2026-12-28T09:09:32.978Z"
+  }
+ },
+ "format": 1
+}
