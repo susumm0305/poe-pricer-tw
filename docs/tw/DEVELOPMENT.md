@@ -67,7 +67,7 @@ dotnet run --project src/PoeTw.Replay -c Release -- adopt <診斷.zip> f0012.jpg
 | `ci.yml` | 推送、PR | 測試、場景評分、打包，並在 Windows 上實際安裝、啟動、解除安裝 |
 | `release.yml` | 推送標籤 `v*` | 同樣的檢查全部通過後才建立 Release |
 | `data.yml` | 每 6 小時、手動 | 偵測遊戲改版 → 匯出名稱 → 驗證 → 發佈到 `data` 這個 pre-release |
-| `upstream.yml` | 每週一、手動 | 偵測上游新版 → 試合併到 `upstream/<版本>` 分支 → 以 Issue 回報。不會自行併入 `main` 或發佈 |
+| `upstream.yml` | 每週一、手動 | 偵測上游新版 → 試合併到 `upstream/<版本>` 分支 → 以 Issue 回報（沒有開啟 Issues 時，這次執行會顯示失敗並附摘要）。不會自行併入 `main` 或發佈 |
 
 排程只在預設分支 `main` 上執行。
 
