@@ -279,7 +279,7 @@
     <!-- The tabs, and at their height at the right the language of the window: flag and
          country code; choosing one counts at once. -->
     <Grid>
-    <ComboBox Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top" Width="78" MinHeight="24" Margin="0,2,0,0"
+    <ComboBox Panel.ZIndex="1" HorizontalAlignment="Right" VerticalAlignment="Top" Width="92" MinHeight="24" Margin="0,2,0,0"
               ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" ToolTip="{views:Text LanguageTip}" ItemTemplate="{StaticResource LanguageItem}"/>
     <TabControl x:Name="tabs" Background="{StaticResource Back}" BorderBrush="{StaticResource Line}" Padding="10,0,10,0">
       <!-- 主頁（繁中版新增）：狀態、讀取方式、地面標價、診斷、資料。改了就生效並存檔。 -->
@@ -347,7 +347,7 @@
               <StackPanel Style="{StaticResource Row}">
                 <CheckBox Content="{views:Text ToolAutoData}" IsChecked="{Binding UpdateGameData}" Style="{StaticResource Check}"/>
                 <Button Content="{views:Text ToolUpdateData}" Command="{Binding ActCommand}" CommandParameter="data-update" Style="{StaticResource PlainButton}"/>
-                <Button Content="{views:Text ToolRollBack}" Command="{Binding ActCommand}" CommandParameter="data-rollback" Style="{StaticResource PlainButton}"/>
+                <Button Content="{views:Text ToolRollBack}" Command="{Binding ActCommand}" CommandParameter="data-rollback" Style="{StaticResource PlainButton}" Width="140"/>
               </StackPanel>
               <StackPanel Style="{StaticResource Row}">
                 <TextBlock Text="{views:Text ToolSettingsFile}" Style="{StaticResource RowText}"/>
@@ -360,7 +360,7 @@
         </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem Header="{views:Text TabSettings}" Style="{StaticResource Tab}">
+      <TabItem x:Name="settingsTab" Header="{views:Text TabSettings}" Style="{StaticResource Tab}">
         <!-- Rolls when the screen is lower than the tab (1920×1080 at 150 %: 672 of the 706
              the window wants); with room enough there is no bar and nothing differs. -->
         <ScrollViewer x:Name="generalScroll" Margin="-1,0,-1,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" FocusVisualStyle="{x:Null}">

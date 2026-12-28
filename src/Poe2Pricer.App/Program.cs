@@ -348,12 +348,15 @@ public static class Program
         // The league list comes from the cache or a single request, in the background: the
         // window does not wait for it, and a list that failed is asked for again with the next
         // price load. UI thread.
-        bool leaguesKnown = false, leaguesLoading = false;
+        // Asked again after an hour: a new league starts while the program runs.
+        DateTimeOffset leaguesKnown = DateTimeOffset.MinValue, leaguesAsked = leaguesKnown;
+        bool leaguesLoading = false;
         void LoadLeagues()
         {
-            if (leaguesKnown || leaguesLoading)
+            if (leaguesLoading || DateTimeOffset.UtcNow - leaguesKnown < TimeSpan.FromHours(1))
                 return;
             leaguesLoading = true;
+            leaguesAsked = DateTimeOffset.UtcNow;
             _ = Task.Run(async () =>
             {
                 string[] found = [], poe1 = [];
@@ -378,7 +381,8 @@ public static class Program
                         model.Settings.SetLeagues(found);
                     if (poe1.Length > 0)
                         model.Tool.SetLeaguesPoe1(poe1);
-                    leaguesKnown = found.Length > 0 && poe1.Length > 0;
+                    if (found.Length > 0 && poe1.Length > 0)
+                        leaguesKnown = DateTimeOffset.UtcNow;
                 });
             });
         }
@@ -838,6 +842,8 @@ public static class Program
         {
             if (savedSettings.UpdateGameData && DateTimeOffset.UtcNow - namesAsked > TimeSpan.FromHours(12))
                 UpdateNames(asked: false);
+            if (DateTimeOffset.UtcNow - leaguesAsked > TimeSpan.FromHours(1))
+                LoadLeagues();
         };
         model.Tool.AskAutomatic = () => Poe2Pricer.Ui.Views.AskWindow.Ask(window, Texts.Get("AutomaticTitle"), Texts.Get("AutomaticText"), NoticeWidth, Texts.Get("AutomaticYes"), Texts.Get("Cancel")) == 0;
         int result = 0;

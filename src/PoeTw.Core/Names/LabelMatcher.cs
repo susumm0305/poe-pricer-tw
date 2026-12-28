@@ -169,6 +169,9 @@ public sealed partial class LabelMatcher
         var entries = index.Exact(best.Key);
         if (entries.Select(e => e.English).Distinct().Count() > 1)
             return new(null, Doubt.SameName, margin, from, to, string.Join(" / ", entries.Select(e => e.English)));
+        // 「未切割的技能寶石（等級 20）」這類等級屬於名稱的物品：等級已被當成後綴拿掉，要換回含等級的那一個。
+        if (level is { } n && index.Exact(best.Key + ZhText.Key(index.LevelWord) + n) is [var whole])
+            return new(new LabelItem(whole, count, null, tier, prefixes), Doubt.None, margin, from, to, rival);
         return new(new LabelItem(entries[0], count, level, tier, prefixes), Doubt.None, margin, from, to, rival);
     }
 

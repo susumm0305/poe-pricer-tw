@@ -81,7 +81,7 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         // 超出畫面的標籤看不到全部的字。
         if (box.X <= 0 || box.Right >= bgr.Width || Cut(crop, read))
             matches = [.. matches.Select(m => m.Item is null ? m : m with { Item = null, Doubt = Doubt.Unclear })];
-        var (before, after) = Padding(crop, read);
+        var (before, after) = Padding(bgr, box, read);
         return matches.Select((m, i) => new GroundText(Around(box, read, m), read.Text, read.Confidence, m, ms) { Before = i == 0 ? before : null, After = i == matches.Count - 1 ? after : null }).ToArray();
     }
 
@@ -94,32 +94,47 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         // 沒有名稱以間隔號開頭或結尾：另一半被遮住了。
         if (chars[0].Char is '·' or '．' || chars[^1].Char is '·' or '．')
             return true;
-        double em = crop.Height / 1.4;
+        double em = Letter(crop.Size(), chars);
         static double Half(char c) => c > 0x2E80 ? .45 : .23;
         return chars[0].At * crop.Width < em * Half(chars[0].Char) || (1 - chars[^1].At) * crop.Width < em * Half(chars[^1].Char);
     }
 
+    // 字高。由相鄰中文字的間距得知：沒找到底板上下緣的外框會高出許多。
+    private static double Letter(Size box, (char Char, double At, float Probability)[] chars)
+    {
+        var steps = chars.Zip(chars.Skip(1)).Where(c => c.First.Char > 0x2E80 && c.Second.Char > 0x2E80).Select(c => (c.Second.At - c.First.At) * box.Width).Order().ToArray();
+        return Math.Min(box.Height / 1.4, steps.Length > 0 ? steps[steps.Length / 2] * 1.1 : double.MaxValue);
+    }
+
     // 第一個字之前與最後一個字之後，底板顏色一致、沒有筆畫的寬度。
-    private static (double? Before, double? After) Padding(Mat crop, LineRead read)
+    // 量的範圍比外框寬一個字：偵測到的外框有時少框了留白。
+    private static (double? Before, double? After) Padding(Mat bgr, Rect box, LineRead read)
     {
         var chars = read.Chars.Where(c => c.Char != ' ').ToArray();
         if (chars.Length < 2)
             return (null, null);
+        double em = Letter(box.Size, chars);
+        if (em < 6)
+            return (null, null);
+        int tall = (int)(em * 1.4), left = Math.Max(0, box.X - (int)em);
+        box = box with { Y = box.Y + (box.Height - tall) / 2, Height = tall };
+        using var crop = new Mat(bgr, new Rect(left, box.Y, Math.Min(bgr.Width, box.Right + (int)em) - left, box.Height));
         var (spread, level, _) = Columns(crop, 0, crop.Width);
-        double em = crop.Height / 1.4;
-        int first = Math.Clamp((int)(chars[0].At * crop.Width), 0, crop.Width - 1), last = Math.Clamp((int)(chars[^1].At * crop.Width), 0, crop.Width - 1);
+        int width = crop.Width;
+        int Place(double at) => Math.Clamp(box.X - left + (int)(at * box.Width), 0, width - 1);
+        int first = Place(chars[0].At), last = Place(chars[^1].At);
         // 筆畫的門檻只看文字本身：旁邊的亮框線或地面會使暗色文字被當成沒有筆畫。
         int limit = Math.Max(12, spread[first..(last + 1)].Order().ElementAt((last - first) * 9 / 10) / 3);
-        // 底板的亮度：從這一側往內最近的幾行空白（同一框裡的兩個標籤底色可能不同）。
+        // 底板的亮度：從這一側往內最近的空白中，最乾淨的幾行（筆畫的淡邊也低於門檻，但不是底板；同一框裡的兩個標籤底色可能不同）。
         double? Plate(int at, int step) =>
-            Enumerable.Range(1, Math.Max(1, last - first)).Select(i => at - step * i).Where(x => x >= first && x <= last && spread[x] <= limit).Take(5).Select(x => (double?)level[x]).Order().ToArray() is { Length: > 0 } near ? near[near.Length / 2] : null;
-        double? Side(int at, char c, int step)
+            Enumerable.Range(1, Math.Max(1, last - first)).Select(i => at - step * i).Where(x => x >= first && x <= last && spread[x] <= limit).Take(15).OrderBy(x => spread[x]).Take(5).Select(x => (double?)level[x]).Order().ToArray() is { Length: > 0 } near ? near[near.Length / 2] : null;
+        double? Side(int at, int step)
         {
             if (Plate(at, step) is not { } plate)
                 return null;
             // 從字的位置往外一個多字寬內，最長的一段底板。偏旁之間的空隙比留白窄；辨識給的字位置有誤差，所以不假設字的邊緣在哪裡。
             int most = (int)(em * 1.35), run = 0, other = 0, blank = 0;
-            for (int i = 1; i <= most && at + step * i is >= 0 and var x && x < crop.Width; i++)
+            for (int i = 1; i <= most && at + step * i is >= 0 and var x && x < width; i++)
             {
                 bool plain = spread[x] <= limit, same = Math.Abs(level[x] - plate) <= 26;
                 run = plain && same ? run + 1 : 0;
@@ -130,7 +145,7 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
             }
             return blank / em;
         }
-        return (Side(first, chars[0].Char, -1), Side(last, chars[^1].Char, 1));
+        return (Side(first, -1), Side(last, 1));
     }
 
     // 每一行像素的明暗差與平均亮度；明暗差超過 Limit 的算有筆畫。

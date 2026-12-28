@@ -191,7 +191,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TabItem">
-          <Border x:Name="B" Width="{StaticResource ButtonWidth}" Background="{StaticResource TabIdle}" BorderBrush="{StaticResource Line}" BorderThickness="1,1,1,0" Padding="4,5" Margin="0,0,3,0">
+          <Border x:Name="B" MinWidth="84" Background="{StaticResource TabIdle}" BorderBrush="{StaticResource Line}" BorderThickness="1,1,1,0" Padding="10,5" Margin="0,0,3,0">
             <Grid>
               <ContentPresenter x:Name="C" ContentSource="Header" HorizontalAlignment="Center" TextElement.Foreground="{StaticResource Text}" TextElement.FontWeight="SemiBold"/>
               <!-- The tab the keyboard is on: a thin dark frame just inside its edge — the

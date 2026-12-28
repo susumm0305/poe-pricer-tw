@@ -11,6 +11,9 @@ public sealed record Choice(string Value, string Key, object?[]? Args = null)
 {
     public string Text => Texts.Get(Key, Args ?? []);
     public override string ToString() => Text;
+    // 清單每次重建；同一個值就是同一個選項（Args 是陣列，預設的比較會認為不同，下拉選單就空白）。
+    public bool Equals(Choice? other) => other?.Value == Value;
+    public override int GetHashCode() => Value.GetHashCode();
 }
 
 // 主頁：目前遊戲的狀態、讀取方式、地面標價、診斷、資料與設定檔。

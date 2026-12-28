@@ -56,12 +56,18 @@ public partial class MainWindow : Window
         // the rumour list grows with it.
         Loaded += (_, _) =>
         {
+            // The Settings tab is the largest and gives the window its size; it can be measured
+            // only while it is shown, and the window opens on another one.
+            int shown = tabs.SelectedIndex;
+            tabs.SelectedItem = settingsTab;
+            UpdateLayout();
             FixSize();
             // Sized to its content by Windows' count, the window adds the title bar and frame
             // it no longer has (an empty strip below the last box). With its own frame the
             // window is as large as what it shows: the size is taken from the content itself.
             frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             natural = frame.DesiredSize;
+            tabs.SelectedIndex = shown;
             double widthBefore = ActualWidth,
                 heightBefore = ActualHeight;
             SizeToContent = SizeToContent.Manual;

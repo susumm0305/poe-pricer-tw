@@ -198,7 +198,8 @@ def main():
         for kind in ("sparse", "dense", "panel"):
             folder = a.out / f"{game}-{kind}"
             folder.mkdir(parents=True, exist_ok=True)
-            for i in range(a.count):
+            # 面板蓋掉三成多的標籤，畫面加倍，樣本數才與其他場景相當。
+            for i in range(a.count * 2 if kind == "panel" else a.count):
                 rng = random.Random(f"{a.seed}/{game}/{kind}/{i}")
                 image, truth = scene(rng, items, gear, fonts, kind != "sparse")
                 if kind == "panel":

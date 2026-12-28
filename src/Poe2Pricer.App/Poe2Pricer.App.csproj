@@ -41,6 +41,7 @@
     <None Include="../../data/tw/names-*.json" LinkBase="data/tw" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/ocr/**" LinkBase="data/ocr" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../LICENSE;../../THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime/1.32.0/ThirdPartyNotices.txt" Link="licenses/onnxruntime-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/poe2pricer.ico" Link="poe2pricer.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- OpenCV's FFmpeg wrapper (opencv_videoio_ffmpeg*.dll, LGPL) is loaded only to read or write
