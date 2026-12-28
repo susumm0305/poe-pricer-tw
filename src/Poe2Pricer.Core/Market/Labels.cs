@@ -62,6 +62,8 @@ public static class Labels
     [
         (GameLanguage.English, ["unique", "belt"], "Headhunter!"),
         (GameLanguage.English, ["random", "currency"], "5 Mirrors"),
+        (GameLanguage.Chinese, ["傳奇", "腰帶"], "獵首！"),
+        (GameLanguage.Chinese, ["隨機", "通貨"], "5 個卡蘭德的魔鏡"),
         (GameLanguage.German, ["einzigartig", "gürtel"], "Kopfjäger!"),
         (GameLanguage.German, ["zufällig", "währung"], "5 Spiegel"),
     ];

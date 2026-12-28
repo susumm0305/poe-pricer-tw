@@ -25,8 +25,9 @@ public sealed partial record ItemTooltip(GroundText Title, int Count, int? GemLe
         double nearest = double.MaxValue;
         foreach (var title in texts.Where(t => t.Item is not null))
         {
-            // 傳奇的基底行屬於上一行的名稱。
-            if (texts.Any(t => t.Item?.Name.Unique == true && t.Base is not null && t.Box.Y < title.Box.Y && title.Box.Y - t.Box.Bottom < t.Box.Height * .6 && Middle(t.Box) is var m && Math.Abs(m - Middle(title.Box)) < t.Box.Height * 1.2))
+            // 緊接在另一行名稱下方的是底材行：上一行是傳奇或稀有物品的名稱，讀不出來時也不能拿底材當答案。
+            if (GroundRules.Equipment(title.Item!.Name.Class) && !title.Item.Name.Unique
+                && texts.Any(t => t.Box.Y < title.Box.Y && title.Box.Y - t.Box.Bottom < t.Box.Height * .6 && Math.Abs(Middle(t.Box) - Middle(title.Box)) < t.Box.Height * 1.2))
                 continue;
             var body = texts.Where(t => t.Box.Y > title.Box.Y && t.Box.Y - title.Box.Bottom < title.Box.Height * Farthest
                 && Math.Abs(Middle(t.Box) - Middle(title.Box)) < title.Box.Height * 2.5).OrderBy(t => t.Box.Y).ToArray();

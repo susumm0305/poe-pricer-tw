@@ -52,17 +52,17 @@ public static partial class TabletTooltip
             return null;
         string titleLine = lines[title].Trim();
         string titleKey = WaystoneMods.KeyOf(titleLine);
-        bool baseOnly = titleKey == WaystoneMods.KeyOf(kind.Name) || (kind.De is { } de && titleKey == WaystoneMods.KeyOf(de));
+        bool baseOnly = titleKey == WaystoneMods.KeyOf(kind.Name) || (kind.De is { } de && titleKey == WaystoneMods.KeyOf(de)) || titleKey == WaystoneMods.KeyOf(kind.Zh ?? kind.Name);
         string name = baseOnly && title > 0 ? lines[title - 1].Trim() : titleLine;
         int? uses = null, itemLevel = null;
         var mods = new List<TabletModReading>();
         var unread = new List<string>();
         bool ended = false, unidentified = false;
-        string implicitKey = WaystoneMods.KeyOf(kind.Implicit[0]), implicitKeyDe = WaystoneMods.KeyOf((kind.ImplicitDe ?? kind.Implicit)[0]);
+        string implicitKey = WaystoneMods.KeyOf(kind.Implicit[0]), implicitKeyDe = WaystoneMods.KeyOf((kind.ImplicitDe ?? kind.Implicit)[0]), implicitKeyZh = WaystoneMods.KeyOf(kind.ImplicitZh);
         bool afterImplicit = false;
         foreach (var raw in lines.Skip(title + 1))
         {
-            string line = Unscalable().Replace(Affix().Replace(raw, ""), "").Trim();
+            string line = Unscalable().Replace(Affix().Replace(PanelTexts.Plain(raw), ""), "").Trim();
             if (line.Length == 0)
                 continue;
             string key = WaystoneMods.KeyOf(line);
@@ -82,13 +82,14 @@ public static partial class TabletTooltip
                 continue;
             }
             if (key.StartsWith("canbeusedinapersonalmapdevice") || key.StartsWith("modifierstoamap")
+                || key.StartsWith(UsedInDevice[..8]) || key.EndsWith(UsedInDevice[^8..])
                 || key.StartsWith("kannineinem") || key.StartsWith("werdenumeinerkarte"))
             {
                 ended = true;
                 break;
             }
             // "Tablet: Item Level 81", German "Tafel: Gegenstandsstufe 81".
-            if (key.StartsWith("tablet") || key.StartsWith("tafel"))
+            if (key.StartsWith("tablet") || key.StartsWith("tafel") || key.StartsWith("碑牌") || key.StartsWith("物品等級"))
             {
                 if (ItemLevel().Match(line) is { Success: true } level)
                     itemLevel = int.Parse(level.Groups[1].Value);
@@ -99,12 +100,17 @@ public static partial class TabletTooltip
                 uses = int.Parse(left.Groups[1].Value);
                 continue;
             }
-            if (Near(key, implicitKey) || Near(key, implicitKeyDe))
+            if (UsesLeftZh().Match(line) is { Success: true } leftZh)
+            {
+                uses = int.Parse(leftZh.Groups[1].Value);
+                continue;
+            }
+            if (Near(key, implicitKeyZh) || Near(key, implicitKey) || Near(key, implicitKeyDe))
             {
                 afterImplicit = true;
                 continue;
             }
-            if (key is "implicit" or "implizit" or "prefix" or "prafix" or "suffix" || key.Length < WaystoneMods.MinimumKey)
+            if (key is "implicit" or "implizit" or "prefix" or "prafix" or "suffix" || key.Length < WaystoneMods.MinimumOf(key))
                 continue;
             if (TabletMods.Match(line, kind) is { } found)
             {
@@ -124,12 +130,14 @@ public static partial class TabletTooltip
     }
 
     private static bool Near(string key, string expected) =>
-        Math.Abs(key.Length - expected.Length) <= WaystoneMods.Tolerance(expected.Length) && TitleReader.Distance(key, expected) <= WaystoneMods.Tolerance(expected.Length);
+        Math.Abs(key.Length - expected.Length) <= WaystoneMods.Tolerance(expected) && TitleReader.Distance(key, expected) <= WaystoneMods.Tolerance(expected);
 
-    [GeneratedRegex(@"^\s*(IMPLICIT|IMPLIZIT|PREFIX|SUFFIX|PR\w?FIX)\b\s*", RegexOptions.IgnoreCase)]
+    private static readonly string UsedInDevice = PanelTexts.LabelKey("usedInTablet");
+
+    [GeneratedRegex(@"^\s*((IMPLICIT|IMPLIZIT|PREFIX|SUFFIX|PR\w?FIX)\b|[前後]綴|固定詞綴)\s*", RegexOptions.IgnoreCase)]
     private static partial Regex Affix();
 
-    [GeneratedRegex(@"\s*[—–-]+\s*Unscalable(\s*Value)?\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\s*[—–-]+\s*(Unscalable(\s*Value)?|無法變動的值)\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex Unscalable();
 
     [GeneratedRegex(@"(\d{1,3})\s*$")]
@@ -139,6 +147,10 @@ public static partial class TabletTooltip
     // on its letters.
     [GeneratedRegex(@"^\s*(\d{1,2})\b")]
     private static partial Regex UsesLeft();
+
+    // "剩餘10次使用次數", "剩餘10次使用".
+    [GeneratedRegex(@"剩[餘余]\s*(\d{1,2})\s*次")]
+    private static partial Regex UsesLeftZh();
 
     [GeneratedRegex(@"^\W*(\d{1,2})\W*$")]
     private static partial Regex BareNumber();

@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PYTHONUTF8: 1
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -31,7 +34,10 @@ jobs:
       - name: Build
         run: dotnet build src/Poe2Pricer.App -c Release -p:RestoreLockedMode=true --nologo
       - name: Tests
-        run: dotnet run --project tests/PoeTw.Tests -c Release
+        run: |
+          dotnet run --project tests/PoeTw.Tests -c Release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet run --project tests/PoeTw.WinTests -c Release
       - name: Texts
         run: python tools/tw/language.py check
       # 每一頁設定畫面存成圖片，供人工檢查繁中介面。

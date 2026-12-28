@@ -67,7 +67,7 @@ public static partial class WaystoneTooltip
     // "Unidentified" / "Nicht identifiziert" as the OCR may render it, a letter or two off
     // ("Unidentifed", review 08.11.2026): the key within distance 2 of the word.
     public static bool IsUnidentified(string key) =>
-        key.Length >= 9 && (TitleReader.Distance(key, "unidentified") <= 2 || TitleReader.Distance(key, "nichtidentifiziert") <= 2);
+        key == Unidentified || key.Length >= 9 && (TitleReader.Distance(key, "unidentified") <= 2 || TitleReader.Distance(key, "nichtidentifiziert") <= 2);
 
     // lines: the tooltip's text lines from top to bottom, as the OCR gives them. null: no
     // waystone title among them.
@@ -98,7 +98,7 @@ public static partial class WaystoneTooltip
         int? monsterLevel = null;
         foreach (var raw in lines.Skip(title + 1))
         {
-            string line = Affix().Replace(raw, "").Trim();
+            string line = Affix().Replace(PanelTexts.Plain(raw), "").Trim();
             if (line.Length == 0)
                 continue;
             string key = WaystoneMods.KeyOf(line);
@@ -108,12 +108,13 @@ public static partial class WaystoneTooltip
                 continue;
             }
             if (key.StartsWith("canbeusedinamapdevice") || key.StartsWith("waystonescanonlybeusedonce")
+                || key.StartsWith(UsedInDevice[..8]) || key.EndsWith(UsedInDevice[^8..])
                 || key.StartsWith("kannineinemkartenapparat") || key.StartsWith("wegsteinekonnennureinmal"))
             {
                 ended = true;
                 break;
             }
-            if (key is "corrupted" or "verderbt")
+            if (key is "corrupted" or "verderbt" || key == Corrupted)
             {
                 corrupted = true;
                 continue;
@@ -126,7 +127,7 @@ public static partial class WaystoneTooltip
                 || Summary(line, key, PackSize, 1, SummaryLimit, ref packSize) || Summary(line, key, MonsterRarity, 1, SummaryLimit, ref monsterRarity)
                 || Summary(line, key, Effectiveness, 1, SummaryLimit, ref effectiveness) || Summary(line, key, DropChance, 1, SummaryLimit, ref dropChance))
                 continue;
-            if (key is "prefix" or "suffix" or "prafix" || key.Length < WaystoneMods.MinimumKey)
+            if (key is "prefix" or "suffix" or "prafix" || key.Length < WaystoneMods.MinimumOf(key))
                 continue;
             if (WaystoneMods.Match(line) is { } found)
             {
@@ -164,7 +165,7 @@ public static partial class WaystoneTooltip
     // gives them).
     private static bool Summary(string line, string key, string[] labels, int minimum, int limit, ref int? value)
     {
-        if (!labels.Any(label => Math.Abs(key.Length - label.Length) <= 2 && TitleReader.Distance(key.Length > label.Length + 2 ? key[..(label.Length + 2)] : key, label) <= 2))
+        if (!labels.Any(label => PanelTexts.Chinese(label) ? key == label : Math.Abs(key.Length - label.Length) <= 2 && TitleReader.Distance(key.Length > label.Length + 2 ? key[..(label.Length + 2)] : key, label) <= 2))
             return false;
         int colon = line.IndexOf(':');
         string after = PerCent().Replace(colon >= 0 ? line[(colon + 1)..] : line, "$1%").Trim();
@@ -183,22 +184,25 @@ public static partial class WaystoneTooltip
 
     // The summary labels, English and German ("Wiederbelebungen verfügbar", "Monstergruppengröße",
     // "Monster-Schlagkraft", "Chance auf fallen gelassene Wegsteine").
-    private static readonly string[] MonsterLevel = ["monsterlevel", "monsterstufe"],
-        Revives = ["revivesavailable", "wiederbelebungenverfugbar"],
-        ItemRarity = ["itemrarity", "gegenstandsseltenheit"],
-        PackSize = ["packsize", "monstergruppengrosse"],
-        MonsterRarity = ["monsterrarity", "monsterseltenheit"],
-        Effectiveness = ["monstereffectiveness", "monsterschlagkraft"],
-        DropChance = ["waystonedropchance", "chanceauffallengelassenewegsteine"];
+    private static readonly string[] MonsterLevel = ["monsterlevel", "monsterstufe", PanelTexts.LabelKey("monsterLevel")],
+        Revives = ["revivesavailable", "wiederbelebungenverfugbar", PanelTexts.LabelKey("revives")],
+        ItemRarity = ["itemrarity", "gegenstandsseltenheit", PanelTexts.LabelKey("itemRarity")],
+        PackSize = ["packsize", "monstergruppengrosse", PanelTexts.LabelKey("packSize")],
+        MonsterRarity = ["monsterrarity", "monsterseltenheit", PanelTexts.LabelKey("monsterRarity")],
+        Effectiveness = ["monstereffectiveness", "monsterschlagkraft", PanelTexts.LabelKey("effectiveness")],
+        DropChance = ["waystonedropchance", "chanceauffallengelassenewegsteine", PanelTexts.LabelKey("dropChance")];
+
+    // The other words of the Traditional Chinese client.
+    private static readonly string Unidentified = PanelTexts.LabelKey("unidentified"), Corrupted = PanelTexts.LabelKey("corrupted"), UsedInDevice = PanelTexts.LabelKey("usedInDevice");
 
     // "Waystone (Tier 15)", in the German client "Wegstein (Level 15)" — with Alt held the game
     // writes the English name there too.
-    [GeneratedRegex(@"(?:WAYSTONE\W*T?IER|WEGSTEIN\W*L?EVEL)\s*(\d{1,2})", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:WAYSTONE\W*T?IER|WEGSTEIN\W*L?EVEL|[換换]界石\W*[階阶][級级])\s*(\d{1,2})", RegexOptions.IgnoreCase)]
     private static partial Regex Title();
 
     // "PREFIX"/"SUFFIX" ("PRÄFIX") at the start of a line with Alt held, when the OCR joins the
     // label to the mod.
-    [GeneratedRegex(@"^\s*(PREFIX|SUFFIX|PR\w?FIX)\b\s*", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*((PREFIX|SUFFIX|PR\w?FIX)\b|[前後]綴)\s*", RegexOptions.IgnoreCase)]
     private static partial Regex Affix();
 
     // The value at the line's end, with nothing but the label before it: a per cent on the

@@ -32,7 +32,7 @@ public sealed class Rune
     public string Effect(string language)
     {
         var lines = Effects.TryGetValue(language, out var e) ? e : Effects[GameLanguage.English];
-        return string.Join(" ", lines.Select((l, i) => l.EndsWith(':') && i < lines.Length - 1 ? l : l + (i < lines.Length - 1 ? " ·" : "")));
+        return string.Join(" ", lines.Select((l, i) => (l.EndsWith(':') || l.EndsWith('：')) && i < lines.Length - 1 ? l : l + (i < lines.Length - 1 ? " ·" : "")));
     }
 }
 
@@ -66,8 +66,8 @@ public sealed class RuneBook : IDisposable
                 Rare = r.Rare,
                 Class = ClassOf(r.Class),
                 Default = ClassOf(r.Class),
-                Names = r.Name,
-                Effects = r.Effect,
+                Names = PanelTexts.Rune(r.Id) is { } zh ? new Dictionary<string, string>(r.Name) { [GameLanguage.Chinese] = zh.Name } : r.Name,
+                Effects = PanelTexts.Rune(r.Id) is { } effect ? new Dictionary<string, string[]>(r.Effect) { [GameLanguage.Chinese] = effect.Effect } : r.Effect,
                 Glyphs = Tune.GlyphSizes.Select(size => Glyph(picture, size)).ToArray(),
             });
         }
