@@ -1,0 +1,48 @@
+name: CI
+
+# 每次推送都在 GitHub 的 Windows 執行環境建置；雲端建置成功不等於實機驗收。
+
+on:
+  push:
+    branches: ['claude/**', 'main']
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build src/Poe2Pricer.App -c Release -p:RestoreLockedMode=true --nologo
+
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - name: Windows OCR zh-TW
+        shell: powershell
+        run: |
+          Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.Name -match 'en-US|zh-TW' } | Format-Table Name, State
+          Add-WindowsCapability -Online -Name 'Language.OCR~~~zh-TW~0.0.1.0' | Out-String
+          Get-WindowsCapability -Online -Name 'Language.OCR*' | Where-Object { $_.Name -match 'en-US|zh-TW' } | Format-Table Name, State
+      - name: Network
+        if: always()
+        shell: bash
+        run: |
+          for u in https://poe.ninja/poe1/api/economy/leagues https://poe.ninja/poe2/api/economy/leagues https://www.pathofexile.com/api/trade2/data/leagues; do
+            curl -s -o /dev/null -w "%{http_code} $u\n" -A 'poe-price-overlay/ci' "$u" || true
+          done
