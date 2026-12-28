@@ -74,7 +74,7 @@ dotnet run --project src/PoeTw.Replay -c Release -- adopt <診斷.zip> f0012.jpg
 ### 發佈新版
 
 1. `Directory.Build.props` 的 `Version`（第二個 PropertyGroup）改成新版本。
-2. CI 全部通過後推送同名標籤，例如 `v0.2.0`。名稱含 `-`（`v0.2.0-beta1`）會標成 pre-release。
+2. CI 全部通過後，在 GitHub 的 Releases 頁面建立同名標籤的 Release（目標選 `main`）並發佈，或直接推送標籤，例如 `v0.2.0`。流程會測試、打包，約 10 分鐘後補上安裝檔。雲端開發環境不能推送標籤，要由專案擁有者操作。名稱含 `-`（`v0.2.0-beta1`）會標成 pre-release。
 3. 舊版 Release 保留；要還原時，下載舊版安裝檔直接安裝即可，設定會保留。
 
 ### 遊戲改版後
