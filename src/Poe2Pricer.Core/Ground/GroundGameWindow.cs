@@ -36,6 +36,9 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
     // 有面板開著時不標地面（GameWindows.Standard 設定）。
     public IReadOnlyList<IGameWindow> Panels { get; set; } = [];
 
+    // 上一次讀取沒有認出任何物品時：讀到幾行文字、當成哪一款遊戲與語言（狀態列用）。
+    public (int Lines, GameId Game, string Language)? Nothing { get; private set; }
+
     // 滑鼠指向的物品查價完成（診斷紀錄用）。
     public event Action<TooltipPrice>? Hovered;
 
@@ -66,6 +69,7 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
         lock (gate)
         {
             Use(frame, context.Settings);
+            Nothing = null;
             if (Reader(frame.Game, frame.Language) is not { } reader)
                 return Task.FromResult<IOpenWindow?>(null);
             if (context.Settings.AutomaticReading && !context.Observe)
@@ -76,7 +80,13 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
             var scan = reader.Read(frame.Image, Session.DetectHeight);
             var hover = context.Settings.HoverPrices ? Hover(scan, reader, frame) : null;
             bool any = hover is not null || context.Settings.GroundPrices && scan.Texts.Any(t => t.Item is not null);
-            return Task.FromResult<IOpenWindow?>(any ? new Open(this, scan, hover, []) : null);
+            if (any)
+                return Task.FromResult<IOpenWindow?>(new Open(this, scan, hover, []));
+            // 什麼都沒認出來也要交給診斷紀錄：這正是最需要查原因的畫面。
+            Nothing = (scan.Texts.Count, frame.Game, frame.Language);
+            if (!context.Observe)
+                Session.Priced(scan, null, frame.Image);
+            return Task.FromResult<IOpenWindow?>(null);
         }
     }
 

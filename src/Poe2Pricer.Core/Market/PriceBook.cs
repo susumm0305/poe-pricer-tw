@@ -104,6 +104,9 @@ public sealed class PriceBook(string league)
     {
         // Chinese: names are short, so one wrong character is allowed from five on, and only when a
         // single priced item is that close.
+        // Names can be English there too, with Alt held or by the game's own option: read as such.
+        if (language == GameLanguage.Chinese && !PoeTw.Core.Names.ZhText.Chinese(text))
+            language = GameLanguage.English;
         if (language == GameLanguage.Chinese)
         {
             string wanted = PoeTw.Core.Names.ZhText.Key(text);

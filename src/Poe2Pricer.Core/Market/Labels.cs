@@ -64,6 +64,8 @@ public static class Labels
         (GameLanguage.English, ["random", "currency"], "5 Mirrors"),
         (GameLanguage.Chinese, ["傳奇", "腰帶"], "獵首！"),
         (GameLanguage.Chinese, ["隨機", "通貨"], "5 個卡蘭德的魔鏡"),
+        (GameLanguage.Chinese, ["unique", "belt"], "獵首！"), // item names shown in English (Alt held)
+        (GameLanguage.Chinese, ["random", "currency"], "5 個卡蘭德的魔鏡"),
         (GameLanguage.German, ["einzigartig", "gürtel"], "Kopfjäger!"),
         (GameLanguage.German, ["zufällig", "währung"], "5 Spiegel"),
     ];

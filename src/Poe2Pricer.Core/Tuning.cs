@@ -516,6 +516,15 @@ public static class Tuning
         public const int MinimumTilePixels = 30;
         public const double Blur = 2;
 
+        // StashTabReader.LocateByFrames: a slot fits when the ring of FrameRing px on either side
+        // of its edge correlates by more than FrameFits; the tab is there when FrameShare of its
+        // slots do. FramesNeeded: fewer slots say nothing.
+        public const int FrameRing = 7;
+        public const double FrameBlur = 6;
+        public const double FrameFits = .5;
+        public const double FrameShare = .4;
+        public const int FramesNeeded = 10;
+
         // Slots are left out of the tab template with this margin around them. Chosen.
         public const int SlotMaskMargin = 12;
 

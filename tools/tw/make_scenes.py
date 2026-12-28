@@ -33,6 +33,15 @@ def names(data, priced):
     return items, gear
 
 
+def english(data, priced):
+    """繁中客戶端按住 Alt 或開啟選項時，物品名稱是英文。"""
+    j = json.loads(data.read_text(encoding="utf-8"))
+    return [(en, en) for en, zh, cls in j["items"] if en in priced], [en for en, zh, cls in j["items"] if cls in GEAR]
+
+
+RARE_EN = ["Doom", "Blight", "Storm", "Rage", "Frost", "Wrath", "Coil", "Ward", "Spark", "Grip", "Tread", "Pace", "Mark", "Bane", "Shell", "Horn"]
+
+
 def ground(rng):
     n = np.random.RandomState(rng.randrange(1 << 30))
     base = Image.fromarray((n.rand(45, 80, 3) * [95, 80, 65]).astype("uint8")).resize((W, H), Image.BICUBIC)
@@ -57,11 +66,11 @@ def pick(rng, items, gear):
     """(文字, 英文名稱或 None, 數量)"""
     r = rng.random()
     if r < .12:
-        return "".join(rng.sample(RARE, 4)), None, 1
+        return " ".join(rng.sample(RARE_EN, 2)) if gear[0].isascii() else "".join(rng.sample(RARE, 4)), None, 1
     if r < .2:
-        return "精良的 " + rng.choice(gear) if rng.random() < .5 else rng.choice(gear), None, 1
+        return ("Superior " if gear[0].isascii() else "精良的 ") + rng.choice(gear) if rng.random() < .5 else rng.choice(gear), None, 1
     if r < .24:
-        return f"{rng.randrange(20, 4000)} 金幣", None, 1
+        return f"{rng.randrange(20, 4000)} " + ("Gold" if gear[0].isascii() else "金幣"), None, 1
     zh, en = rng.choice(items)
     if rng.random() < .25:
         n = rng.choice([2, 3, 5, 7, 10, 12, 20, 40])
@@ -141,6 +150,9 @@ def tooltip(rng, names_file, items, fonts):
         corrupted = True
     else:
         corrupted = False
+    # 按住 Alt 時標題（名稱與底材）是英文，其餘仍是中文。
+    if rng.random() < .5:
+        zh, base_zh = en, base
     titles = [zh] + ([base_zh] if base else [])
     head, body = fonts[28], fonts[22]
     w = int(max([head.getlength(t) for t in titles] + [body.getlength(t) for t in lines])) + 90
@@ -195,13 +207,14 @@ def main():
     fonts = {px: ImageFont.truetype(a.font, px) for px in (18, 20, 22, 24, 28, 32, 36)}
     for game in ("poe1", "poe2"):
         items, gear = names(a.data / f"names-{game}.json", set(priced[game]))
-        for kind in ("sparse", "dense", "panel"):
+        foreign = english(a.data / f"names-{game}.json", set(priced[game]))
+        for kind in ("sparse", "dense", "panel", "english"):
             folder = a.out / f"{game}-{kind}"
             folder.mkdir(parents=True, exist_ok=True)
             # 面板蓋掉三成多的標籤，畫面加倍，樣本數才與其他場景相當。
             for i in range(a.count * 2 if kind == "panel" else a.count):
                 rng = random.Random(f"{a.seed}/{game}/{kind}/{i}")
-                image, truth = scene(rng, items, gear, fonts, kind != "sparse")
+                image, truth = scene(rng, *(foreign if kind == "english" else (items, gear)), fonts, kind != "sparse")
                 if kind == "panel":
                     image, truth = panel(rng, image, truth)
                 image.save(folder / f"{i:02}.png", compress_level=1)

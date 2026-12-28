@@ -675,7 +675,7 @@ public sealed class OverlayEngine : IDisposable
             {
                 frame?.Dispose();
                 if (!quiet)
-                    Status?.Invoke(new(Texts.Get(frame is null ? "GameNotFound" : "NoWindowDetected")));
+                    Status?.Invoke(new(frame is null ? Texts.Get("GameNotFound") : windows.Nothing ?? Texts.Get("NoWindowDetected")));
                 return;
             }
             if (started != generation)

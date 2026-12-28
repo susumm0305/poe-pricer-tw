@@ -50,8 +50,24 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
     private List<GroundText> ReadLines(Mat bgr, IReadOnlyList<Rect> boxes)
     {
         var found = new GroundText[boxes.Count][];
-        Parallel.For(0, boxes.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = ReadLine(bgr, boxes[i]));
+        Parallel.For(0, boxes.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = Levelled(bgr, ReadLine(bgr, boxes[i])));
         return found.SelectMany(f => f).ToList();
+    }
+
+    // 「Uncut Skill Gem (Level 4)」的括號是貫穿整行的直筆，會被當成底板邊界而切開。
+    // 名稱本身分等級卻沒有讀到等級：往右多讀一段；還是沒有就不採用。
+    private GroundText[] Levelled(Mat bgr, GroundText[] texts)
+    {
+        for (int i = 0; i < texts.Length; i++)
+        {
+            var t = texts[i];
+            if (t.Item is not { Level: null } item || !matcher.Index.Levelled(ZhText.Key(item.Name.Shown)))
+                continue;
+            var wider = t.Box with { Width = Math.Min(bgr.Width - t.Box.X, t.Box.Width + t.Box.Height * 9 / 2) };
+            var again = i == texts.Length - 1 ? ReadLine(bgr, wider).FirstOrDefault(r => r.Item is { } full && full.Name.English.StartsWith(item.Name.English, StringComparison.Ordinal) && full.Name.English.Length > item.Name.English.Length) : null;
+            texts[i] = again ?? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } };
+        }
+        return texts;
     }
 
     // 被面板或其他視窗遮住一段的標籤，剩下的字可能剛好是另一個物品（低階接地精髓 → 接地精髓）。
@@ -199,7 +215,8 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         // 兩個字之間最長的一段「沒有筆畫」的行；切在數字中間會讀錯數量，所以不直接用字的位置。
         var (start, length) = Blank(crop, widest.From, widest.To);
         int cut = start + length / 2;
-        return length >= crop.Height * .35 && cut >= crop.Height && crop.Width - cut >= crop.Height ? cut : null;
+        // 英文單字之間的空格約 .3 個字寬；兩個標籤之間是兩份留白，約 .9。
+        return length >= crop.Height * (ZhText.Chinese(read.Text) ? .35 : .55) && cut >= crop.Height && crop.Width - cut >= crop.Height ? cut : null;
     }
 
     private static (int Start, int Length) Blank(Mat crop, int from, int to)

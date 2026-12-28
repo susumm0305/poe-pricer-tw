@@ -52,13 +52,15 @@ public static class PlateFinder
     // 所以不能更小；更窄但其實是兩個標籤的情形，由 GroundReader 在讀不出名稱時再切。
     private const double LabelGap = 1.2;
 
-    private static unsafe List<Plate> Cut(Mat bgr, List<Rect> line)
+    // reach：往偵測框外找多遠（以高度計）。文字一直延伸到範圍邊緣時加倍再找：長名稱（英文尤其長）
+    // 只偵測到一小段時，固定的範圍會把名稱截斷，剩下的字可能是另一個物品。
+    private static unsafe List<Plate> Cut(Mat bgr, List<Rect> line, int heights = 4)
     {
         int height = (int)line.Average(b => b.Height);
         var (top, bottom, seen) = Band(bgr, line, height);
         (top, bottom) = Fit(bgr, line, height, (top, bottom), seen);
         height = bottom - top;
-        int reach = height * 4, from = Math.Max(0, line[0].X - reach), to = Math.Min(bgr.Width, line.Max(b => b.Right) + reach), width = to - from;
+        int reach = height * heights, from = Math.Max(0, line[0].X - reach), to = Math.Min(bgr.Width, line.Max(b => b.Right) + reach), width = to - from;
         var band = new Rect(from, top + 1, width, bottom - top - 2);
         if (width < 8 || band.Height < 6)
             return [];
@@ -132,6 +134,8 @@ public static class PlateFinder
                     covered++;
             if (covered < em * .5 || inkTo - inkFrom < em * 1.1)
                 continue;
+            if (heights < 32 && (inkFrom < em * .5 && from > 0 || width - inkTo < em * .5 && to < bgr.Width))
+                return Cut(bgr, line, heights * 2);
             // 左右各留一點底板；附近有底板邊界就到邊界為止，碰到別的筆畫就停。
             int left = Side(inkFrom, -1), right = Side(inkTo - 1, 1) + 1;
             found.Add(new(new Rect(from + left, top, right - left, bottom - top), left > 0 && edge[left - 1] || right < width && edge[right]));

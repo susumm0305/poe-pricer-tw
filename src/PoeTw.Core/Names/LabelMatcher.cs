@@ -90,7 +90,7 @@ public sealed partial class LabelMatcher
         {
             var word = ZhText.Key(m.Groups[1].Value);
             int value = int.Parse(m.Groups[2].Value);
-            bool isLevel = word.EndsWith(index.LevelWord), isTier = word.EndsWith(index.TierWord);
+            bool isLevel = index.LevelWords.Any(word.EndsWith), isTier = index.TierWords.Any(word.EndsWith);
             if (isLevel || isTier)
             {
                 level = isLevel ? value : null;
@@ -143,7 +143,7 @@ public sealed partial class LabelMatcher
         if (key.Length < 2)
             return new(null, Doubt.NotAnItem, 0, from, to);
         // 兩三個字的名稱差一個字就是別的東西，但仍列為競爭者，用機率判斷。
-        int edits = index.Chinese ? key.Length <= 3 ? 1 : key.Length <= 9 ? 2 : 3 : Math.Max(1, key.Length / 6);
+        int edits = ZhText.Chinese(name) ? key.Length <= 3 ? 1 : key.Length <= 9 ? 2 : 3 : Math.Max(1, key.Length / 6);
         var near = index.Near(key, edits);
         if (near.Count == 0)
             return new(null, Doubt.NotAnItem, 0, from, to);
@@ -170,7 +170,7 @@ public sealed partial class LabelMatcher
         if (entries.Select(e => e.English).Distinct().Count() > 1)
             return new(null, Doubt.SameName, margin, from, to, string.Join(" / ", entries.Select(e => e.English)));
         // 「未切割的技能寶石（等級 20）」這類等級屬於名稱的物品：等級已被當成後綴拿掉，要換回含等級的那一個。
-        if (level is { } n && index.Exact(best.Key + ZhText.Key(index.LevelWord) + n) is [var whole])
+        if (level is { } n && index.LevelWords.SelectMany(w => index.Exact(best.Key + w + n)).ToArray() is [var whole])
             return new(new LabelItem(whole, count, null, tier, prefixes), Doubt.None, margin, from, to, rival);
         return new(new LabelItem(entries[0], count, level, tier, prefixes), Doubt.None, margin, from, to, rival);
     }
@@ -180,7 +180,8 @@ public sealed partial class LabelMatcher
     {
         var chars = read.Chars.Select(c => (Char: ZhText.Width(c.Char.ToString()) is [var one] ? one : c.Char, c.At, c.Probability)).Where(c => c.Char != ' ').ToArray();
         int n = chars.Length;
-        if (n is < 4 or > 60)
+        // 英文名稱不這樣切：隨機的稀有名稱很容易剛好由幾個短名稱拼成。
+        if (n is < 4 or > 60 || !ZhText.Chinese(read.Text))
             return null;
         // ways[i]：前 i 個字的最少段數、該段數的切法數、最後一段的起點。
         var ways = new (int Parts, int Ways, int From)[n + 1];

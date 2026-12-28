@@ -23,34 +23,32 @@ public sealed partial record ItemTooltip(GroundText Title, int Count, int? GemLe
             .Where(names.Data.Strings.ContainsKey)
             .Select(id => ZhText.Key(names.Word(id)))
             .Where(k => k.Length > 0).Distinct().ToArray();
-        ItemTooltip? best = null;
-        double nearest = double.MaxValue;
+        var titles = new List<(GroundText Title, GroundText[] Body)>();
         foreach (var title in texts.Where(t => t.Item is not null))
         {
             // 緊接在另一行名稱下方的是底材行：上一行是傳奇或稀有物品的名稱，讀不出來時也不能拿底材當答案。
             if (GroundRules.Equipment(title.Item!.Name.Class) && !title.Item.Name.Unique
                 && texts.Any(t => t.Box.Y < title.Box.Y && title.Box.Y - t.Box.Bottom < t.Box.Height * .6 && Math.Abs(Middle(t.Box) - Middle(title.Box)) < t.Box.Height * 1.2))
                 continue;
-            var body = texts.Where(t => t.Box.Y > title.Box.Y && t.Box.Y - title.Box.Bottom < title.Box.Height * Farthest
-                && Math.Abs(Middle(t.Box) - Middle(title.Box)) < title.Box.Height * 2.5).OrderBy(t => t.Box.Y).ToArray();
-            int marks = body.Count(t => anchors.Any(a => ZhText.Key(t.Text).StartsWith(a, StringComparison.Ordinal)));
-            if (marks == 0)
-                continue;
-            double distance = Math.Abs(Middle(title.Box) - at.X) + Math.Abs(title.Box.Y - at.Y) * .5;
-            if (distance < nearest)
-                (nearest, best) = (distance, Of(title, Whole(title, texts), names));
+            // 逐行往下連續才算同一個說明視窗。
+            var body = Whole(title, texts, 2);
+            if (body.Any(t => t.Box.Y - title.Box.Bottom < title.Box.Height * Farthest && anchors.Any(a => ZhText.Key(t.Text).StartsWith(a, StringComparison.Ordinal))))
+                titles.Add((title, body));
         }
-        return best;
+        // 剛好在說明視窗上方的地面標籤，底下也接著同一批文字：真正的名稱是最靠近內容的那一行。
+        var found = titles.Where(t => !titles.Any(o => o.Title.Box.Y > t.Title.Box.Y && t.Body.Contains(o.Title)))
+            .OrderBy(t => Math.Abs(Middle(t.Title.Box) - at.X) + Math.Abs(t.Title.Box.Y - at.Y) * .5).FirstOrDefault();
+        return found.Title is { } best ? Of(best, Whole(best, texts, Break), names) : null;
     }
 
     // 名稱以下的整個說明視窗：「已汙染」在最下面，長說明會離名稱很遠。
-    private static GroundText[] Whole(GroundText title, IReadOnlyList<GroundText> texts)
+    private static GroundText[] Whole(GroundText title, IReadOnlyList<GroundText> texts, double gap)
     {
         var lines = new List<GroundText>();
         int bottom = title.Box.Bottom, height = title.Box.Height;
         foreach (var t in texts.Where(t => t.Box.Y > title.Box.Y && t.Box.Y - title.Box.Bottom < height * Longest && Math.Abs(Middle(t.Box) - Middle(title.Box)) < height * 2.5).OrderBy(t => t.Box.Y))
         {
-            if (t.Box.Y - bottom > height * Break)
+            if (t.Box.Y - bottom > height * gap)
                 break;
             lines.Add(t);
             bottom = Math.Max(bottom, t.Box.Bottom);

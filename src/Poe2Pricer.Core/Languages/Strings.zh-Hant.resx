@@ -1123,6 +1123,12 @@ Path of Exile 官方開發者文件（pathofexile.com/developer/docs）規定：
   <data name="ReadMoved" xml:space="preserve">
     <value>沒有顯示：讀取期間移動了角色或點了滑鼠，請再按一次。</value>
   </data>
+  <data name="NothingWritten" xml:space="preserve">
+    <value>遊戲畫面中沒有讀到任何文字。</value>
+  </data>
+  <data name="NothingKnown" xml:space="preserve">
+    <value>讀到 {0} 行文字，但沒有已知的物品名稱（當成 {1}、{2} 辨識）。請指著物品，等說明視窗出現後再按。</value>
+  </data>
   <data name="ReasonNone" xml:space="preserve">
     <value>有價格</value>
   </data>

@@ -88,6 +88,8 @@ public class GroundTests
         Assert.Empty(missing.Except(Known));
         var twins = priced.Except(missing).Where(n => byEnglish[n].All(i => index.Exact(ZhText.Key(i.Chinese)).Select(e => e.English).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)).ToArray();
         Assert.True(twins.Length <= 20, string.Join(", ", twins));
+        // 按住 Alt（快速鍵 Alt+F）時，繁中客戶端的物品名稱是英文。
+        Assert.Empty(priced.Except(missing).Where(n => index.Exact(ZhText.Key(n)).Select(e => e.English).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1));
     }
 
     // 名稱資料裡沒有的市場名稱：POE1 的瓦爾＋變異寶石組合（poe.ninja 自訂的寫法）。

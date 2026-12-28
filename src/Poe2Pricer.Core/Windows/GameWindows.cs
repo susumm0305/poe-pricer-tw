@@ -183,6 +183,11 @@ public sealed class GameWindows(IReadOnlyList<IGameWindow> all)
         return null;
     }
 
+    // Why the last look found nothing, as far as the ground window can tell; null: it does not know.
+    public string? Nothing => All.OfType<Ground.GroundGameWindow>().FirstOrDefault()?.Nothing is { } n
+        ? n.Lines == 0 ? Texts.Get("NothingWritten") : Texts.Get("NothingKnown", n.Lines, n.Game == GameId.Poe1 ? "POE1" : "POE2", Texts.Get(n.Language == GameLanguage.Chinese ? "ToolLanguageChinese" : "ToolLanguageEnglish"))
+        : null;
+
     private const int PausedAfter = 3;
     private readonly Dictionary<IGameWindow, int> failures = [];
 
