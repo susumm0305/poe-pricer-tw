@@ -1,6 +1,6 @@
 name: Release
 
-# 推送版本標籤（v0.1.0）時：測試通過後才打包並發佈到本專案的 Releases；已安裝的程式從這裡更新。
+# 推送版本標籤（v0.1.0），或在網頁上建立這個標籤的 Release 時：測試通過後才打包並發佈到本專案的 Releases；已安裝的程式從這裡更新。
 # 標籤帶後綴（v0.2.0-rc1）為測試版，已安裝的程式不會自動更新到測試版。
 # 舊版本保留在 Releases，需要時可直接安裝回去。
 
@@ -56,5 +56,15 @@ jobs:
         run: |
           $pre = if ($env:VERSION.Contains('-')) { '--prerelease' } else { $null }
           $notes = "由 GitHub Actions 從 $env:TAG（$env:GITHUB_SHA）建置：$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`n`n下載並執行 Setup.exe 即可安裝。檔案雜湊見 SHA256SUMS.txt。已驗證與尚未實機驗證的項目見 docs/tw/STATUS.md。"
-          gh release create $env:TAG (Get-ChildItem dist -File).FullName $pre --title "POE 繁中查價 $env:VERSION" --notes $notes
+          $files = (Get-ChildItem dist -File).FullName
+          $title = "POE 繁中查價 $env:VERSION"
+          # 在網頁上按「Publish release」建立標籤時，Release 已經存在：補上檔案與說明。
+          gh release view $env:TAG --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG $files --clobber
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            gh release edit $env:TAG "--prerelease=$($env:VERSION.Contains('-').ToString().ToLower())" --title $title --notes $notes
+          } else {
+            gh release create $env:TAG $files $pre --title $title --notes $notes
+          }
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
