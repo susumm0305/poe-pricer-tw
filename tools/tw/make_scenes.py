@@ -260,6 +260,7 @@ def main():
         for kind in ("sparse", "dense", "panel", "english", "loot"):
             folder = a.out / f"{game}-{kind}"
             folder.mkdir(parents=True, exist_ok=True)
+            (folder / "market.txt").write_text("\n".join(sorted(priced[game])), encoding="utf-8")
             # 面板蓋掉三成多的標籤，畫面加倍，樣本數才與其他場景相當。
             for i in range(a.count * 2 if kind in ("panel", "loot") else a.count):
                 rng = random.Random(f"{a.seed}/{game}/{kind}/{i}")

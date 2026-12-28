@@ -43,7 +43,7 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
     {
         int x = bgr.Width / 2, y = bgr.Height / 2;
         return PlateFinder.Find(bgr, detector.Detect(bgr, detectHeight).Where(b => b.Height is >= 10 and <= 140).ToArray())
-            .Where(p => p.Box.Width >= p.Box.Height * 1.4)
+            .Where(p => p.Box.Width >= p.Box.Height * 1.2)
             .OrderBy(p => Math.Abs(p.Box.X + p.Box.Width / 2 - x) + Math.Abs(p.Box.Y + p.Box.Height / 2 - y));
     }
 
@@ -59,6 +59,11 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
     {
         for (int i = 0; i < texts.Length; i++)
             texts[i] = texts[i] with { Box = texts[i].Box with { Y = plate.Outer.Y, Height = plate.Outer.Height } };
+        // 底板兩側的留白相同，就是整塊底板，不需要用文字的位置推算（兩者相差半個字以上時，
+        // 底板可能連地面的雜訊一起算進去了，仍以文字為準）。
+        if (texts is [{ Item: not null } only] && plate.Before < .6 && Math.Abs(plate.Before - plate.After + (only.Text.EndsWith('）') ? .5 : 0)) < .15
+            && Math.Max(Math.Abs(only.Box.X - plate.Outer.X), Math.Abs(only.Box.Right - plate.Outer.Right)) < plate.Box.Height * .4)
+            texts[0] = only with { Box = plate.Outer };
         if (texts.Length > 0 && texts[0].Before is { } before)
             texts[0] = texts[0] with { Before = Math.Max(before, plate.Before) };
         if (texts.Length > 0 && texts[^1].After is { } after)
@@ -94,8 +99,10 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
             usual = sides[sides.Length / 2];
         // 實機的標籤留白約 .25 個字高，量到的會少一點。
         double needed = Math.Clamp(usual * .4, .08, .2);
-        // 文字置中，兩側一起看：單側少量一兩個像素不算被遮住，趨近於零才是。
-        return [.. texts.Select(t => t.Item is not null && (Math.Min(t.Before ?? needed, t.After ?? needed) < needed * .6 || (t.Before ?? needed) + (t.After ?? needed) < needed * 2) ? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } } : t)];
+        bool Covered(double before, double after, bool bracket) =>
+            Math.Min(before, after) < needed * .6 || before + after < needed * 2 // 文字置中，兩側一起看：單側少一兩個像素不算被遮住
+            || !bracket && Math.Min(before, after) < usual * .5 && Math.Abs(before - after) > Math.Max(.28, usual * .75); // 完整的標籤左右對稱；被切掉一段的一邊寬一邊窄。全形右括號自己就有半個字的空白
+        return [.. texts.Select(t => t.Item is not null && Covered(t.Before ?? needed, t.After ?? needed, t.Text.EndsWith('）') || t.Text.EndsWith(')')) ? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } } : t)];
     }
 
     private GroundText[] ReadLine(Mat bgr, Rect box)

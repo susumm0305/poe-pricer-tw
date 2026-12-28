@@ -29,6 +29,9 @@ public sealed class Score
         return sorted.Length == 0 ? 0 : sorted[Math.Min(sorted.Length - 1, (int)Math.Ceiling(at * sorted.Length) - 1)];
     }
 
+    // 市場上有價格的英文名稱（make_scenes.py 寫在場景資料夾的 market.txt）；空的時候每個名稱都算。
+    public HashSet<string> Market { get; init; } = [];
+
     public void Add(IReadOnlyList<Truth> truth, IReadOnlyList<(Rect Box, string English, int Count, string Text)> shown, IReadOnlyList<GroundText>? all = null)
     {
         Labels += truth.Count;
@@ -64,6 +67,9 @@ public sealed class Score
         for (int i = 0; i < shown.Count; i++)
             if (!taken.Contains(i))
             {
+                // 「地圖」「金幣」是官方物品名稱，但市場上沒有價格，程式不會顯示任何東西。
+                if (Market.Count > 0 && !Market.Contains(shown[i].English))
+                    continue;
                 Wrong++;
                 Errors.Add($"多出的標價：{shown[i].English}（讀成 {shown[i].Text}）");
             }
@@ -109,7 +115,8 @@ public static class Bench
 
     public static Score Still(string folder, Func<GameId, GroundReader> readers, int height, bool list)
     {
-        var score = new Score();
+        var market = Path.Combine(folder, "market.txt");
+        var score = new Score { Market = File.Exists(market) ? File.ReadLines(market).ToHashSet(StringComparer.OrdinalIgnoreCase) : [] };
         foreach (var file in Directory.GetFiles(folder, "*.png").Order())
         {
             var (game, truth) = Load(Path.ChangeExtension(file, ".json"));

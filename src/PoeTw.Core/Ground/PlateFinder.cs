@@ -76,6 +76,14 @@ public static class PlateFinder
         var inBox = new bool[width];
         foreach (var b in line)
             Array.Fill(inBox, true, Math.Max(0, b.X - from), Math.Min(width, b.Right - from) - Math.Max(0, b.X - from));
+        // 量字高只看標籤內側：偵測框比底板寬幾個像素，底板與地面的明暗差會讓每一列都像有筆畫。
+        var inside = new bool[width];
+        foreach (var b in line)
+        {
+            int inset = Math.Min((int)(height * .3), b.Width / 5);
+            for (int x = Math.Max(0, b.X - from + inset); x < Math.Min(width, b.Right - from - inset); x++)
+                inside[x] = true;
+        }
         var rowSpread = new int[band.Height];
         for (int y = 0; y < band.Height; y++)
         {
@@ -89,7 +97,7 @@ public static class PlateFinder
                     low[x] = Math.Min(low[x], v);
                     high[x] = Math.Max(high[x], v);
                 }
-                if (inBox[x])
+                if (inside[x])
                     (rowLow, rowHigh) = (Math.Min(rowLow, v), Math.Max(rowHigh, v));
             }
             rowSpread[y] = rowHigh - rowLow;
