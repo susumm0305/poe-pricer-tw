@@ -98,6 +98,11 @@ public sealed class PlayerInput : IDisposable
 
     public void Dispose()
     {
+        if (!dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(Dispose);
+            return;
+        }
         rest.Stop();
         Listen(false);
         window?.Dispose();

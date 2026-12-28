@@ -39,6 +39,8 @@ public sealed class ReviewTests
 
     private static void Report(string text)
     {
+        using (var output = new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)))
+            output.WriteLine("REPORT " + text);
         if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } file)
             File.AppendAllText(file, "- " + text + "\n");
     }
