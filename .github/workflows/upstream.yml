@@ -1,6 +1,7 @@
 name: Upstream
 
-# 每週檢查原版 poe2pricer 的新版本：自動合併到獨立分支、建置並跑完全部測試，結果寫成 Issue。
+# 每週檢查原版 poe2pricer 的新版本：自動合併到獨立分支、建置並跑完全部測試，結果寫成 Issue
+# （專案沒有開啟 Issues 時寫在執行摘要，並以失敗的執行通知）。
 # 不會合併到主分支，也不會發佈；有衝突或測試失敗時主分支與已發佈的版本都不受影響。
 
 on:
@@ -61,7 +62,14 @@ jobs:
           TESTS: ${{ steps.test.outcome }}
         run: |
           title="上游 poe2pricer $TAG"
-          if [ "$(gh issue list --state all --search "$title in:title" --json title --jq "[.[]|select(.title==\"$title\")]|length")" != 0 ]; then echo '已回報過'; exit 0; fi
+          # Issues 可能沒有開啟（fork 預設關閉）：改由執行摘要說明，並讓這次執行失敗，GitHub 會寄信通知。
+          issues=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)
+          if [ "$issues" = true ]; then
+            known=$(gh issue list --state all --search "$title in:title" --json title --jq "[.[]|select(.title==\"$title\")]|length")
+          else
+            known=$(git ls-remote --heads origin "upstream/$TAG" | wc -l)
+          fi
+          if [ "$known" -gt 0 ]; then echo '已回報過'; exit 0; fi
           {
             if [ "$RESULT" = merged ]; then
               git push origin "HEAD:refs/heads/upstream/$TAG"
@@ -71,4 +79,9 @@ jobs:
             fi
             echo; echo "執行紀錄：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo; echo '```'; tail -c 6000 report.txt; echo '```'
           } > body.md
-          gh issue create --title "$title" --body-file body.md
+          { echo "## $title"; cat body.md; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$issues" = true ]; then
+            gh issue create --title "$title" --body-file body.md
+          else
+            echo "::error::$title：$RESULT。詳見這次執行的摘要"; exit 1
+          fi
