@@ -32,6 +32,26 @@ jobs:
         run: dotnet build src/Poe2Pricer.App -c Release -p:RestoreLockedMode=true --nologo
       - name: Tests
         run: dotnet run --project tests/PoeTw.Tests -c Release
+      - name: Texts
+        run: python tools/tw/language.py check
+      # 每一頁設定畫面存成圖片，供人工檢查繁中介面。
+      - name: Window pictures
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pictures | Out-Null
+          $exe = Get-ChildItem src/Poe2Pricer.App/bin/Release -Recurse -Filter poe2pricer.exe | Select-Object -First 1
+          $env:POE2PRICER_LANGUAGE = 'zh-Hant'
+          foreach ($tab in 0..5) {
+            $env:POE2PRICER_TAB = "$tab"
+            $run = Start-Process $exe.FullName -ArgumentList '--render-settings', "$PWD/pictures/tab$tab.png" -Wait -PassThru -NoNewWindow
+            if ($run.ExitCode -ne 0) { throw "tab $tab ended with $($run.ExitCode)" }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: window-pictures
+          path: pictures
+          retention-days: 14
 
   # 以官方名稱與遊戲字型合成的畫面量測辨識指標（docs/tw/ACCEPTANCE.md 的 A 組），未達標即失敗。
   scenes:

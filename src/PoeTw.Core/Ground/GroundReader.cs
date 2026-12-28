@@ -57,9 +57,42 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         if (matches is [{ Item: null }] && Gap(crop, read) is { } gap)
             return [.. ReadLine(bgr, box with { Width = gap }), .. ReadLine(bgr, new Rect(box.X + gap, box.Y, box.Width - gap, box.Height))];
         double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        return matches.Select(m => new GroundText(
-            matches.Count == 1 ? box : new Rect(box.X + (int)(m.From * box.Width), box.Y, Math.Max(1, (int)((m.To - m.From) * box.Width)), box.Height),
-            read.Text, read.Confidence, m, ms)).ToArray();
+        // 超出畫面的標籤看不到全部的字。
+        if (box.X <= 0 || box.Right >= bgr.Width || Cut(crop, read))
+            matches = [.. matches.Select(m => m.Item is null ? m : m with { Item = null, Doubt = Doubt.Unclear })];
+        return matches.Select(m => new GroundText(Around(box, read, m), read.Text, read.Confidence, m, ms)).ToArray();
+    }
+
+    // 頭尾的字緊貼外框，表示標籤被切斷：「x20」只剩「x2」，價格會差十倍，寧可不顯示。
+    private static bool Cut(Mat crop, LineRead read)
+    {
+        var chars = read.Chars.Where(c => c.Char != ' ').ToArray();
+        if (chars.Length == 0)
+            return false;
+        double em = crop.Height / 1.4;
+        static double Half(char c) => c > 0x2E80 ? .45 : .23;
+        return chars[0].At * crop.Width < em * Half(chars[0].Char) || (1 - chars[^1].At) * crop.Width < em * Half(chars[^1].Char);
+    }
+
+    // 這個物品的外框。暗字暗底的標籤，底板外的雜亂地面會被當成筆畫而使外框多出好幾個字寬，
+    // 價格就會貼到別處：名稱已經讀出來了，用字的位置把多出的部分收回來。
+    private static Rect Around(Rect box, LineRead read, LabelMatch match)
+    {
+        double em = box.Height / 1.4, from = match.From * box.Width, to = match.To * box.Width;
+        var chars = read.Chars.Where(c => c.Char != ' ' && c.At >= match.From && c.At <= match.To).Select(c => c.At * box.Width).ToList();
+        if (match.Item is not null && chars.Count > 1)
+        {
+            // 離其他字很遠的單一字元是地面的雜訊。
+            while (chars.Count > 2 && chars[1] - chars[0] > em * 1.6)
+                chars.RemoveAt(0);
+            while (chars.Count > 2 && chars[^1] - chars[^2] > em * 1.6)
+                chars.RemoveAt(chars.Count - 1);
+            if (chars[0] - em * .92 - from > em * .8)
+                from = chars[0] - em * .92;
+            if (to - chars[^1] - em * .92 > em * .8)
+                to = chars[^1] + em * .92;
+        }
+        return new(box.X + (int)from, box.Y, Math.Max(1, (int)(to - from)), box.Height);
     }
 
     // 最寬的字距明顯大於一般字距時，回傳空白處的中央（相對於框的左緣）。

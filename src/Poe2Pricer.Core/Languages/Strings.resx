@@ -818,15 +818,13 @@ Details: {1}</value>
     <value>BEFORE THE FIRST START</value>
   </data>
   <data name="NoticeText" xml:space="preserve">
-    <value>poe2pricer is a third-party tool for Path of Exile 2. Before you run it beside the game, know what it does.
+    <value>This is a third-party tool for Path of Exile 1 and 2. Before you run it beside the game, know what it does.
 
-• It reads the picture of the game window and draws prices over it: by itself when one of the windows opens, or on Alt+F, as you set it in Settings.
+• By default one press of the overlay key reads the picture of the game window once and draws prices over it. Automatic reading is off until you switch it on.
 • It presses no keys and clicks nothing.
-• It does not open the game's process, read its memory or change its files. The one file it reads is the game's settings file, for text size and language.
+• It does not open the game's process, read its memory or change its files. It reads the game's settings file (text size and language) and Client.txt (version and area).
 • It never connects to the game servers. Its requests go to poe.ninja and poecdn (prices and item art), the trade site, the community rumour table (gnejs.app and a public Google sheet) and GitHub.
-• Grinding Gear Games approves no third-party tool and may act against any account at its discretion. Nobody can promise that a tool stays tolerated. You run it at your own risk.
-
-What GGG has said about third-party tools, with the sources, and what that means for this program: Help → "Third-party tools and GGG".</value>
+• Grinding Gear Games approves no third-party tool and may act against any account at its discretion. Nobody can promise that a tool stays tolerated. You run it at your own risk.</value>
   </data>
   <data name="NoticeRun" xml:space="preserve">
     <value>Run</value>
@@ -908,5 +906,237 @@ What GGG has said about third-party tools, with the sources, and what that means
   </data>
   <data name="RunesNotSaved" xml:space="preserve">
     <value>The rune classes could not be written: {0}</value>
+  </data>
+  <data name="TabTool" xml:space="preserve">
+    <value>Main</value>
+  </data>
+  <data name="SwitchGround" xml:space="preserve">
+    <value>Ground loot prices</value>
+  </data>
+  <data name="SwitchHover" xml:space="preserve">
+    <value>Price check of the item under the mouse</value>
+  </data>
+  <data name="GroupState" xml:space="preserve">
+    <value>STATE</value>
+  </data>
+  <data name="GroupReading" xml:space="preserve">
+    <value>READING</value>
+  </data>
+  <data name="GroupGround" xml:space="preserve">
+    <value>GROUND LOOT AND ITEM PRICES (POE1/POE2)</value>
+  </data>
+  <data name="GroupDiagnosis" xml:space="preserve">
+    <value>DIAGNOSIS SESSION</value>
+  </data>
+  <data name="GroupData" xml:space="preserve">
+    <value>DATA AND SETTINGS</value>
+  </data>
+  <data name="ToolLeaguePoe1" xml:space="preserve">
+    <value>PoE 1 league</value>
+  </data>
+  <data name="ToolClientLanguage" xml:space="preserve">
+    <value>Game language</value>
+  </data>
+  <data name="TipClientLanguage" xml:space="preserve">
+    <value>Auto: read from the game's settings file. Choose one only if that is wrong.</value>
+  </data>
+  <data name="ToolLanguageAuto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="ToolLanguageChinese" xml:space="preserve">
+    <value>Traditional Chinese</value>
+  </data>
+  <data name="ToolLanguageEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="ToolLanguageGerman" xml:space="preserve">
+    <value>German (PoE 2 windows only)</value>
+  </data>
+  <data name="ReadByKey" xml:space="preserve">
+    <value>By key (recommended)</value>
+  </data>
+  <data name="TipReadByKey" xml:space="preserve">
+    <value>One press of the overlay key reads the screen once. This follows the developer guidelines: "Reading from the screen or clipboard may only be performed once per manual key press."</value>
+  </data>
+  <data name="ToolStands" xml:space="preserve">
+    <value>shown for</value>
+  </data>
+  <data name="ToolSeconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="ReadAutomatically" xml:space="preserve">
+    <value>Automatic (at your own risk)</value>
+  </data>
+  <data name="TipReadAutomatically" xml:space="preserve">
+    <value>The screen is read continuously and prices follow the labels. The developer guidelines allow one reading per key press only; this does not follow them and may cost you your account.</value>
+  </data>
+  <data name="ToolPerformance" xml:space="preserve">
+    <value>Performance</value>
+  </data>
+  <data name="ToolSaver" xml:space="preserve">
+    <value>Saver</value>
+  </data>
+  <data name="ToolBalanced" xml:space="preserve">
+    <value>Balanced</value>
+  </data>
+  <data name="ToolFast" xml:space="preserve">
+    <value>Fast</value>
+  </data>
+  <data name="TipGround" xml:space="preserve">
+    <value>Market prices beside the item labels on the ground, for items whose value is certain from the name alone. Rare gear and unidentified uniques are not guessed.</value>
+  </data>
+  <data name="TipHover" xml:space="preserve">
+    <value>With the mouse on an item and its tooltip open, press the overlay key: the price of this item and of the whole stack. Works in the stash, the inventory, ritual rewards and shops.</value>
+  </data>
+  <data name="ToolMinimum" xml:space="preserve">
+    <value>Hide prices below</value>
+  </data>
+  <data name="ToolUnitLow" xml:space="preserve">
+    <value>Chaos/Exalted</value>
+  </data>
+  <data name="ToolUnitDivine" xml:space="preserve">
+    <value>Divine</value>
+  </data>
+  <data name="ToolFontSize" xml:space="preserve">
+    <value>Font size</value>
+  </data>
+  <data name="ToolSize" xml:space="preserve">
+    <value>{0} px</value>
+  </data>
+  <data name="ToolDiagnosisStart" xml:space="preserve">
+    <value>Start diagnosis</value>
+  </data>
+  <data name="ToolDiagnosisStop" xml:space="preserve">
+    <value>Stop and export ZIP</value>
+  </data>
+  <data name="ToolOpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="ToolClear" xml:space="preserve">
+    <value>Delete diagnosis data</value>
+  </data>
+  <data name="ToolClearAsk" xml:space="preserve">
+    <value>Delete every diagnosis ZIP on this computer?</value>
+  </data>
+  <data name="ToolCleared" xml:space="preserve">
+    <value>{0} diagnoses deleted.</value>
+  </data>
+  <data name="TipDiagnosis" xml:space="preserve">
+    <value>Records the text read, the matches, prices, positions, performance and a few pictures of the game window. Kept on this computer only; chat and party areas are blacked out. At most 5 sessions of about 300 MB are kept.</value>
+  </data>
+  <data name="ToolDiagnosisRunning" xml:space="preserve">
+    <value>Recording: {0} min, {1} readings. Press {2} to mark a wrong or missing price.</value>
+  </data>
+  <data name="ToolDiagnosisPacking" xml:space="preserve">
+    <value>Packing…</value>
+  </data>
+  <data name="ToolDiagnosisSaved" xml:space="preserve">
+    <value>Exported: {0}</value>
+  </data>
+  <data name="ToolDiagnosisFailed" xml:space="preserve">
+    <value>Export failed: {0}</value>
+  </data>
+  <data name="ToolProblemSaved" xml:space="preserve">
+    <value>Picture noted</value>
+  </data>
+  <data name="ToolAutoData" xml:space="preserve">
+    <value>Update the game's names automatically</value>
+  </data>
+  <data name="ToolUpdateData" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="ToolRollBack" xml:space="preserve">
+    <value>Previous version</value>
+  </data>
+  <data name="ToolSettingsFile" xml:space="preserve">
+    <value>Settings file</value>
+  </data>
+  <data name="ToolBackup" xml:space="preserve">
+    <value>Back up</value>
+  </data>
+  <data name="ToolRestore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="ToolReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="ToolResetAsk" xml:space="preserve">
+    <value>Every setting returns to its standard and the program starts again. Go on?</value>
+  </data>
+  <data name="ToolBackedUp" xml:space="preserve">
+    <value>Settings backed up to {0}</value>
+  </data>
+  <data name="ToolDataChecking" xml:space="preserve">
+    <value>Checking the names…</value>
+  </data>
+  <data name="ToolDataUpdated" xml:space="preserve">
+    <value>Names updated: {0}</value>
+  </data>
+  <data name="ToolDataCurrent" xml:space="preserve">
+    <value>The names are up to date</value>
+  </data>
+  <data name="ToolDataFailed" xml:space="preserve">
+    <value>Names not updated ({0}); the present version stays in use</value>
+  </data>
+  <data name="ToolRolledBack" xml:space="preserve">
+    <value>{0}: names back at {1}</value>
+  </data>
+  <data name="ToolNothingToRollBack" xml:space="preserve">
+    <value>{0}: no earlier version kept</value>
+  </data>
+  <data name="ToolGameRunning" xml:space="preserve">
+    <value>Game: {0} running</value>
+  </data>
+  <data name="ToolGameNotRunning" xml:space="preserve">
+    <value>Game: not found (last {0})</value>
+  </data>
+  <data name="ToolPrices" xml:space="preserve">
+    <value>League: {0} · {1} prices · of {2}</value>
+  </data>
+  <data name="ToolNoPrices" xml:space="preserve">
+    <value>Prices: not loaded</value>
+  </data>
+  <data name="ToolNames" xml:space="preserve">
+    <value>Names: PoE 1 {0} · PoE 2 {1}</value>
+  </data>
+  <data name="AutomaticTitle" xml:space="preserve">
+    <value>SWITCH AUTOMATIC READING ON?</value>
+  </data>
+  <data name="AutomaticText" xml:space="preserve">
+    <value>The game's picture is then read continuously.
+
+The developer guidelines (pathofexile.com/developer/docs) say: "Reading from the screen or clipboard may only be performed once per manual key press", and that breaking them can end in account termination.
+
+You use this at your own risk. Every price is available by key as well.</value>
+  </data>
+  <data name="AutomaticYes" xml:space="preserve">
+    <value>Switch on</value>
+  </data>
+  <data name="FeaturePaused" xml:space="preserve">
+    <value>"{0}" failed several times and is paused; everything else goes on. It is tried again at the next start.</value>
+  </data>
+  <data name="GroundShown" xml:space="preserve">
+    <value>{0} prices shown</value>
+  </data>
+  <data name="ReasonNone" xml:space="preserve">
+    <value>priced</value>
+  </data>
+  <data name="ReasonNotAnItem" xml:space="preserve">
+    <value>not an item with a price</value>
+  </data>
+  <data name="ReasonUnclear" xml:space="preserve">
+    <value>not read reliably, no price</value>
+  </data>
+  <data name="ReasonSameName" xml:space="preserve">
+    <value>several items of this name</value>
+  </data>
+  <data name="ReasonHidden" xml:space="preserve">
+    <value>the value depends on its mods</value>
+  </data>
+  <data name="ReasonNoQuote" xml:space="preserve">
+    <value>no market price</value>
+  </data>
+  <data name="ReasonBelowMinimum" xml:space="preserve">
+    <value>below the threshold</value>
   </data>
 </root>

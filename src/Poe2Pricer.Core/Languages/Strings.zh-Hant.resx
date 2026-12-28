@@ -1,0 +1,1144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts of the program window, the status line and the tray, in English: the main
+     language, and what every other language falls back to. Another
+     language is a file beside this one (Strings.de.resx) with the same names. Log and
+     diagnostics are not here: they are English in every language.
+     Names ending in _one and _other are the two forms of a counted text (Texts.Count). -->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Subtitle" xml:space="preserve">
+    <value>POE1／POE2 國際服繁體中文即時物價 · 價格來源 poe.ninja</value>
+  </data>
+  <data name="TipClose" xml:space="preserve">
+    <value>關閉</value>
+  </data>
+  <data name="TipMinimize" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>結束</value>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>說明</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>儲存</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>複製</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="TabSettings" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="TabRumours" xml:space="preserve">
+    <value>傳聞</value>
+  </data>
+  <data name="League" xml:space="preserve">
+    <value>聯盟（POE2）</value>
+  </data>
+  <data name="GroupDisplay" xml:space="preserve">
+    <value>價格與顯示（POE2 面板）</value>
+  </data>
+  <data name="GroupHotkeys" xml:space="preserve">
+    <value>快速鍵</value>
+  </data>
+  <data name="GroupAutoScan" xml:space="preserve">
+    <value>要標價的 POE2 面板</value>
+  </data>
+  <data name="GroupStartup" xml:space="preserve">
+    <value>啟動</value>
+  </data>
+  <data name="LeagueAuto" xml:space="preserve">
+    <value>自動（{0}）</value>
+  </data>
+  <data name="LeagueAutoCurrent" xml:space="preserve">
+    <value>自動（目前聯盟）</value>
+  </data>
+  <data name="RefreshPrices" xml:space="preserve">
+    <value>重新載入價格</value>
+  </data>
+  <data name="HidePricesBelow" xml:space="preserve">
+    <value>隱藏低於此值</value>
+  </data>
+  <data name="PricesIn" xml:space="preserve">
+    <value>價格單位</value>
+  </data>
+  <data name="TipPriceUnit" xml:space="preserve">
+    <value>價格以崇高石或混沌石顯示；一顆神聖石以上一律用神聖石。下方的最低價格有自己的單位。</value>
+  </data>
+  <data name="TipVersion" xml:space="preserve">
+    <value>這個版本的更新內容（在瀏覽器開啟 github.com）。</value>
+  </data>
+  <data name="ExtendedDiagnostics" xml:space="preserve">
+    <value>保留判斷畫面</value>
+  </data>
+  <data name="TipExtendedDiagnostics" xml:space="preserve">
+    <value>回報錯誤用：程式自行判斷的時刻（例如祭祀重骰）也各留幾張圖在診斷資料夾。關閉時只有「儲存診斷」鍵會寫檔。兩種情況都不會傳送任何資料。</value>
+  </data>
+  <data name="ToggleOverlay" xml:space="preserve">
+    <value>讀取／隱藏價格</value>
+  </data>
+  <data name="SaveDiagnostics" xml:space="preserve">
+    <value>儲存單次診斷</value>
+  </data>
+  <data name="SwitchRitual" xml:space="preserve">
+    <value>祭祀（恩賜之物）</value>
+  </data>
+  <data name="SwitchStash" xml:space="preserve">
+    <value>倉庫</value>
+  </data>
+  <data name="SwitchGround" xml:space="preserve">
+    <value>地面掉落物標價</value>
+  </data>
+  <data name="SwitchHover" xml:space="preserve">
+    <value>指著物品查價</value>
+  </data>
+  <data name="ScanIntervalIdle" xml:space="preserve">
+    <value>自動讀取間隔（閒置）</value>
+  </data>
+  <data name="ScanIntervalOpen" xml:space="preserve">
+    <value>自動讀取間隔（面板開啟）</value>
+  </data>
+  <data name="Seconds" xml:space="preserve">
+    <value>秒</value>
+  </data>
+  <data name="StartWithWindows" xml:space="preserve">
+    <value>隨 Windows 啟動</value>
+  </data>
+  <data name="CloseHint" xml:space="preserve">
+    <value>關閉視窗後程式會縮到系統匣；要結束請按「結束」。</value>
+  </data>
+  <data name="TipFloor" xml:space="preserve">
+    <value>適用於恩賜之物、遺跡獎勵（整列的價值）與倉庫（單一物品的價值）。低於此值時，恩賜之物與倉庫顯示灰色「&lt;」，遺跡不顯示。不影響最高價的綠色標示。</value>
+  </data>
+  <data name="TipHotkey" xml:space="preserve">
+    <value>點一下欄位，再按下要用的按鍵或組合鍵。只有遊戲在最前面時才有作用。</value>
+  </data>
+  <data name="TipAutoScan" xml:space="preserve">
+    <value>取消勾選的面板不會標價。「自動讀取」時，勾選的面板一打開就會顯示價格；「按鍵讀取」時要按快速鍵。</value>
+  </data>
+  <data name="TipIntervals" xml:space="preserve">
+    <value>只在「自動讀取」時使用。遊戲會頓時請把兩個值都調大：第一個是沒有面板時，第二個是面板開著時（價格消失也會跟著變慢）。最小值 {0} 秒與 {1} 秒，第二個最大 {2} 秒；超出範圍的值會在儲存時調整。</value>
+  </data>
+  <data name="TipStartWithWindows" xml:space="preserve">
+    <value>把本程式加入這個 Windows 帳號的啟動項目，啟動後只出現在系統匣。儲存時生效。</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>檢查程式更新</value>
+  </data>
+  <data name="TipCheckForUpdates" xml:space="preserve">
+    <value>每次啟動時向 github.com 查詢一次是否有新版，不會傳送其他資料；沒有你的點擊就不會下載或安裝。有新版時會顯示在狀態列與系統匣。</value>
+  </data>
+  <data name="UpdateAvailable" xml:space="preserve">
+    <value>有新版本 {0}。按這裡開啟下載頁。</value>
+  </data>
+  <data name="UpdateAvailableTray" xml:space="preserve">
+    <value>有新版本 {0}，按這裡開啟下載頁。</value>
+  </data>
+  <data name="UpdateOffered" xml:space="preserve">
+    <value>有新版本 {0}。按這裡下載並安裝，本程式會重新啟動，不影響遊戲。</value>
+  </data>
+  <data name="UpdateOfferedTray" xml:space="preserve">
+    <value>有新版本 {0}，按這裡下載並安裝。</value>
+  </data>
+  <data name="UpdateDownloading" xml:space="preserve">
+    <value>正在下載 {0} 版… {1} %</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>無法下載 {0} 版：{1}。下次啟動會再次提示。</value>
+  </data>
+  <data name="GroupIslandRumours" xml:space="preserve">
+    <value>島嶼傳聞</value>
+  </data>
+  <data name="ColumnRumour" xml:space="preserve">
+    <value>傳聞</value>
+  </data>
+  <data name="ColumnIsland" xml:space="preserve">
+    <value>島嶼</value>
+  </data>
+  <data name="ColumnMods" xml:space="preserve">
+    <value>詞綴</value>
+  </data>
+  <data name="ColumnTier" xml:space="preserve">
+    <value>評級</value>
+  </data>
+  <data name="ColumnCustom" xml:space="preserve">
+    <value>自訂</value>
+  </data>
+  <data name="ColumnNote" xml:space="preserve">
+    <value>備註</value>
+  </data>
+  <data name="AddCustomRow" xml:space="preserve">
+    <value>＋ 新增自訂列</value>
+  </data>
+  <data name="TipDeleteRow" xml:space="preserve">
+    <value>刪除此列（儲存後生效）</value>
+  </data>
+  <data name="CustomTierHint" xml:space="preserve">
+    <value>自訂評級優先於社群評級，遊戲中以 * 標示。儲存後生效。</value>
+  </data>
+  <data name="GroupCommunityData" xml:space="preserve">
+    <value>社群資料</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>來源：{0} · {1} · {2}</value>
+  </data>
+  <data name="SourceGnejs" xml:space="preserve">
+    <value>Gnejs PoE Tools（評級與備註：Jestra1220）</value>
+  </data>
+  <data name="SourceSheet" xml:space="preserve">
+    <value>Expedition Cheatsheet（Google 試算表）</value>
+  </data>
+  <data name="SourceNone" xml:space="preserve">
+    <value>尚無</value>
+  </data>
+  <data name="SourceUpdated" xml:space="preserve">
+    <value>更新於 {0:yyyy-MM-dd HH:mm}</value>
+  </data>
+  <data name="SourceNotLoaded" xml:space="preserve">
+    <value>尚未載入</value>
+  </data>
+  <data name="Entries_one" xml:space="preserve">
+    <value>{0:N0} 筆</value>
+  </data>
+  <data name="Entries_other" xml:space="preserve">
+    <value>{0:N0} 筆</value>
+  </data>
+  <data name="CreditsBy" xml:space="preserve">
+    <value>評級與備註：</value>
+  </data>
+  <data name="CreditsSheet" xml:space="preserve">
+    <value>Jestra1220（Expedition Cheatsheet）</value>
+  </data>
+  <data name="CreditsCompiled" xml:space="preserve">
+    <value>，整理：</value>
+  </data>
+  <data name="CreditsTools" xml:space="preserve">
+    <value>Gnejs PoE Tools</value>
+  </data>
+  <data name="CreditsThanks" xml:space="preserve">
+    <value>。感謝！</value>
+  </data>
+  <data name="HotkeysSwapped" xml:space="preserve">
+    <value>已交換快速鍵</value>
+  </data>
+  <data name="InvalidHotkeysIdentical" xml:space="preserve">
+    <value>輸入無效：兩個快速鍵相同</value>
+  </data>
+  <data name="InvalidUnknownKey" xml:space="preserve">
+    <value>輸入無效：無法辨識的按鍵「{0}」</value>
+  </data>
+  <data name="InvalidNotANumber" xml:space="preserve">
+    <value>輸入無效：標示的欄位不是數字</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>已儲存</value>
+  </data>
+  <data name="SavedAdjusted" xml:space="preserve">
+    <value>已儲存 · 超出範圍的間隔已調整</value>
+  </data>
+  <data name="SettingsNotSaved" xml:space="preserve">
+    <value>無法儲存設定（{0}）</value>
+  </data>
+  <data name="CustomTiersNotSaved" xml:space="preserve">
+    <value>設定已儲存，但自訂傳聞評級無法儲存（{0}）</value>
+  </data>
+  <data name="CustomTiersNotSavedKept" xml:space="preserve">
+    <value>設定已儲存。自訂傳聞評級沒有儲存，因為啟動時無法讀取該檔案：{0}</value>
+  </data>
+  <data name="StartupNotChanged" xml:space="preserve">
+    <value>無法變更 Windows 啟動項目：{0}</value>
+  </data>
+  <data name="GameNotFound" xml:space="preserve">
+    <value>找不到遊戲視窗</value>
+  </data>
+  <data name="NoWindowDetected" xml:space="preserve">
+    <value>沒有找到可標價的物品或面板</value>
+  </data>
+  <data name="DiagnosticsNeedForeground" xml:space="preserve">
+    <value>儲存診斷時遊戲必須在最前面</value>
+  </data>
+  <data name="DiagnosticsNoPictureScreen" xml:space="preserve">
+    <value>沒有存圖：目前是從螢幕讀取，圖中可能有其他視窗</value>
+  </data>
+  <data name="DiagnosticsSaved" xml:space="preserve">
+    <value>診斷已儲存：{0}</value>
+  </data>
+  <data name="DiagnosticsSavedTray" xml:space="preserve">
+    <value>診斷已儲存</value>
+  </data>
+  <data name="LoadingPrices" xml:space="preserve">
+    <value>正在載入價格…</value>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>就緒 · {0} · {1}</value>
+  </data>
+  <data name="ItemImagesLoading" xml:space="preserve">
+    <value>正在載入物品圖示（{0:N0}／{1:N0}）…</value>
+  </data>
+  <data name="ItemImagesLoaded" xml:space="preserve">
+    <value>物品圖示已載入</value>
+  </data>
+  <data name="LoadingCommunityData" xml:space="preserve">
+    <value>正在載入社群資料…</value>
+  </data>
+  <data name="CommunityDataLoaded" xml:space="preserve">
+    <value>社群資料已載入 · {0}</value>
+  </data>
+  <data name="CommunityDataNotLoaded" xml:space="preserve">
+    <value>無法載入社群資料，繼續使用上一份。</value>
+  </data>
+  <data name="HotkeysUnavailable" xml:space="preserve">
+    <value>快速鍵無法使用：Windows 拒絕鍵盤掛鉤（錯誤 {0}）</value>
+  </data>
+  <data name="UnexpectedError" xml:space="preserve">
+    <value>未預期的錯誤：{0}</value>
+  </data>
+  <data name="NinjaFailed" xml:space="preserve">
+    <value>poe.ninja：{0}</value>
+  </data>
+  <data name="NinjaRefreshFailed" xml:space="preserve">
+    <value>poe.ninja 更新失敗：{0} · 繼續使用舊價格</value>
+  </data>
+  <data name="NinjaNoPrices" xml:space="preserve">
+    <value>聯盟「{0}」還沒有價格</value>
+  </data>
+  <data name="NinjaNotReachable" xml:space="preserve">
+    <value>無法連線（{0}）</value>
+  </data>
+  <data name="NinjaHttp" xml:space="preserve">
+    <value>HTTP {0}（{1}）</value>
+  </data>
+  <data name="NinjaUnreadable" xml:space="preserve">
+    <value>無法讀取的回應（{0}）</value>
+  </data>
+  <data name="NinjaRateMissing" xml:space="preserve">
+    <value>缺少通貨匯率</value>
+  </data>
+  <data name="NoReferenceImages" xml:space="preserve">
+    <value>找不到參考圖片</value>
+  </data>
+  <data name="ModelMismatch" xml:space="preserve">
+    <value>recognition-model.json 與物品目錄的版本不符</value>
+  </data>
+  <data name="MissingFile" xml:space="preserve">
+    <value>缺少檔案：{0}</value>
+  </data>
+  <data name="StashTabsEmpty" xml:space="preserve">
+    <value>stash-tabs.json 是空的</value>
+  </data>
+  <data name="RumourLinesDamaged" xml:space="preserve">
+    <value>rumour-lines.json 已損壞</value>
+  </data>
+  <data name="FileEmpty" xml:space="preserve">
+    <value>{0} 是空的</value>
+  </data>
+  <data name="CannotDrawRumourLines" xml:space="preserve">
+    <value>無法繪製傳聞文字：{0}</value>
+  </data>
+  <data name="FontMissing" xml:space="preserve">
+    <value>缺少內建字型</value>
+  </data>
+  <data name="OcrMissing" xml:space="preserve">
+    <value>Windows 沒有安裝 {0} 的文字辨識。可用的有：{1}</value>
+  </data>
+  <data name="TextRecognitionOffer" xml:space="preserve">
+    <value>你的遊戲用戶端不是繁體中文。讀取英文或德文用戶端需要 Windows 的英文文字辨識（語言功能「英文（美國）」），這台電腦還沒有安裝。
+
+現在安裝嗎？Windows 會要求系統管理員權限並下載，需要網路，可能要幾分鐘。
+
+繁體中文用戶端不需要這項功能：如果你用的是繁體中文，請把遊戲語言設為繁體中文後再啟動本程式。</value>
+  </data>
+  <data name="TextRecognitionFailed" xml:space="preserve">
+    <value>無法安裝文字辨識（{0}）。
+
+你可以自行安裝：Windows 設定 → 時間與語言 → 語言與地區 → 新增語言 → 英文（美國），勾選「光學字元辨識」，再重新啟動本程式。</value>
+  </data>
+  <data name="TextRecognitionRestart" xml:space="preserve">
+    <value>文字辨識已安裝，請重新啟動本程式。</value>
+  </data>
+  <data name="TextRecognitionWindowsRestart" xml:space="preserve">
+    <value>文字辨識已安裝，但 Windows 需要重新開機才能完成。請到 設定 → Windows Update → 立即重新啟動，再啟動本程式。</value>
+  </data>
+  <data name="TextRecognitionRestartPending" xml:space="preserve">
+    <value>Windows 正在等待重新開機以完成更新，在那之前無法安裝英文文字辨識。請到 設定 → Windows Update → 立即重新啟動，再啟動本程式；屆時若仍缺少，本程式會再詢問是否安裝。</value>
+  </data>
+  <data name="TextRecognitionInstalling" xml:space="preserve">
+    <value>正在安裝英文文字辨識。Windows 會先檢查選用功能（最久），再下載並安裝；實測 3 到 10 分鐘。完成後本程式會自動啟動。這個視窗可以最小化。</value>
+  </data>
+  <data name="TextRecognitionInstallingFor" xml:space="preserve">
+    <value>已執行 {0}</value>
+  </data>
+  <data name="TextRecognitionCancelled" xml:space="preserve">
+    <value>安裝可能仍在背景進行。請稍後再啟動本程式。</value>
+  </data>
+  <data name="Items_one" xml:space="preserve">
+    <value>{0:N0} 個物品</value>
+  </data>
+  <data name="Items_other" xml:space="preserve">
+    <value>{0:N0} 個物品</value>
+  </data>
+  <data name="Prices_one" xml:space="preserve">
+    <value>{0:N0} 筆價格</value>
+  </data>
+  <data name="Prices_other" xml:space="preserve">
+    <value>{0:N0} 筆價格</value>
+  </data>
+  <data name="Rows_one" xml:space="preserve">
+    <value>{0:N0} 列</value>
+  </data>
+  <data name="Rows_other" xml:space="preserve">
+    <value>{0:N0} 列</value>
+  </data>
+  <data name="FavoursStatus" xml:space="preserve">
+    <value>{0} · {1} · {2}</value>
+  </data>
+  <data name="AllBelowThreshold_one" xml:space="preserve">
+    <value>唯一的物品低於門檻（{1} {2}）</value>
+  </data>
+  <data name="AllBelowThreshold_other" xml:space="preserve">
+    <value>{0:N0} 個物品全部低於門檻（{1} {2}）</value>
+  </data>
+  <data name="StashStatus" xml:space="preserve">
+    <value>{0}頁籤 · {1} · {2} · {3}</value>
+  </data>
+  <data name="StashAllBelowThreshold_one" xml:space="preserve">
+    <value>{3}頁籤 · 唯一的物品低於門檻（{1} {2}）</value>
+  </data>
+  <data name="StashAllBelowThreshold_other" xml:space="preserve">
+    <value>{3}頁籤 · {0:N0} 個物品全部低於門檻（{1} {2}）</value>
+  </data>
+  <data name="RemnantStatus" xml:space="preserve">
+    <value>探險遺跡 · {0} · {1} · {2}</value>
+  </data>
+  <data name="RumourStatus" xml:space="preserve">
+    <value>傳聞 · {0}</value>
+  </data>
+  <data name="SettingsUnreadableBackup" xml:space="preserve">
+    <value>無法讀取設定，改用預設值。備份已存到：{0}</value>
+  </data>
+  <data name="SettingsUnreadableNoBackup" xml:space="preserve">
+    <value>無法讀取設定（{0}），改用預設值。備份失敗：{1}</value>
+  </data>
+  <data name="SettingsUnreadable" xml:space="preserve">
+    <value>無法讀取設定（{0}），改用預設值。</value>
+  </data>
+  <data name="KeyUnreadable" xml:space="preserve">
+    <value>無法讀取設定中的按鍵「{0}」，改用 {1}。</value>
+  </data>
+  <data name="CustomTiersUnreadableBackup" xml:space="preserve">
+    <value>無法讀取自訂傳聞評級。備份已存到：{0}</value>
+  </data>
+  <data name="CustomTiersUnreadableNoBackup" xml:space="preserve">
+    <value>無法讀取自訂傳聞評級，備份也失敗（{0}）。已停用儲存。檔案：{1}</value>
+  </data>
+  <data name="CustomTiersLocked" xml:space="preserve">
+    <value>無法讀取自訂傳聞評級（{0}）。這次執行期間停用儲存。檔案：{1}</value>
+  </data>
+  <data name="StartFailed" xml:space="preserve">
+    <value>程式無法啟動：{0}
+
+詳細資料：{1}</value>
+  </data>
+  <data name="GameSettingsNotFound" xml:space="preserve">
+    <value>找不到遊戲設定檔（{0}），無法得知用戶端語言與介面大小。請先啟動過一次遊戲，或在「主頁」指定用戶端語言。</value>
+  </data>
+  <data name="RunningInTray" xml:space="preserve">
+    <value>已在系統匣執行。在遊戲中按 {0} 顯示價格。</value>
+  </data>
+  <data name="GameSettingsFile" xml:space="preserve">
+    <value>POE2 設定檔位置</value>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>瀏覽…</value>
+  </data>
+  <data name="TipGameSettingsFile" xml:space="preserve">
+    <value>Path of Exile 2 存放選項的檔案（poe2_production_Config.ini）。本程式只讀取其中的介面大小與語言。儲存後生效。</value>
+  </data>
+  <data name="InvalidFileNotFound" xml:space="preserve">
+    <value>輸入無效：找不到遊戲設定檔</value>
+  </data>
+  <data name="PickGameSettingsFile" xml:space="preserve">
+    <value>選擇遊戲設定檔</value>
+  </data>
+  <data name="GameSettingsFileFilter" xml:space="preserve">
+    <value>遊戲設定檔 (*.ini)</value>
+  </data>
+  <data name="KeyCtrl" xml:space="preserve">
+    <value>Ctrl</value>
+  </data>
+  <data name="KeyShift" xml:space="preserve">
+    <value>Shift</value>
+  </data>
+  <data name="KeyCapsLock" xml:space="preserve">
+    <value>Caps Lock</value>
+  </data>
+  <data name="LanguageTip" xml:space="preserve">
+    <value>介面語言</value>
+  </data>
+  <data name="KeyPageDown" xml:space="preserve">
+    <value>Page Down</value>
+  </data>
+  <data name="KeyPageUp" xml:space="preserve">
+    <value>Page Up</value>
+  </data>
+  <data name="KeyEnter" xml:space="preserve">
+    <value>Enter</value>
+  </data>
+  <data name="KeyBackspace" xml:space="preserve">
+    <value>Backspace</value>
+  </data>
+  <data name="KeyEsc" xml:space="preserve">
+    <value>Esc</value>
+  </data>
+  <data name="KeySpace" xml:space="preserve">
+    <value>空白鍵</value>
+  </data>
+  <data name="KeyDelete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="KeyInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="KeyHome" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="KeyEnd" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="KeyLeft" xml:space="preserve">
+    <value>←</value>
+  </data>
+  <data name="KeyRight" xml:space="preserve">
+    <value>→</value>
+  </data>
+  <data name="KeyUp" xml:space="preserve">
+    <value>↑</value>
+  </data>
+  <data name="KeyDown" xml:space="preserve">
+    <value>↓</value>
+  </data>
+  <data name="KeyPrintScreen" xml:space="preserve">
+    <value>Print Screen</value>
+  </data>
+  <data name="KeyScrollLock" xml:space="preserve">
+    <value>Scroll Lock</value>
+  </data>
+  <data name="KeyPause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="KeyNumLock" xml:space="preserve">
+    <value>Num Lock</value>
+  </data>
+  <data name="GameVersionDiffers" xml:space="preserve">
+    <value>遊戲版本是 {0}，POE2 面板辨識以 {1} 版測試。遊戲更新可能改變面板外觀。</value>
+  </data>
+  <data name="TooltipUnidentified" xml:space="preserve">
+    <value>未鑑定，沒有價格</value>
+  </data>
+  <data name="GameTextSizeNotDefault" xml:space="preserve">
+    <value>介面文字大小「{0}」的測試較少：如果面板有漏標，請按 {1} 儲存診斷。</value>
+  </data>
+  <data name="TipCloseHint" xml:space="preserve">
+    <value>隱藏到下個版本</value>
+  </data>
+  <data name="TextSize_large" xml:space="preserve">
+    <value>大</value>
+  </data>
+  <data name="TextSize_extra_large" xml:space="preserve">
+    <value>非常大</value>
+  </data>
+  <data name="OverlayNew" xml:space="preserve">
+    <value>新</value>
+  </data>
+  <data name="OverlayExpeditionUnrated" xml:space="preserve">
+    <value>探險</value>
+  </data>
+  <data name="ExpeditionRumours_one" xml:space="preserve">
+    <value>{0} 個傳聞</value>
+  </data>
+  <data name="ExpeditionRumours_other" xml:space="preserve">
+    <value>{0} 個傳聞</value>
+  </data>
+  <data name="ExpeditionRolls_one" xml:space="preserve">
+    <value>骰 {0} 次</value>
+  </data>
+  <data name="ExpeditionRolls_other" xml:space="preserve">
+    <value>骰 {0} 次</value>
+  </data>
+  <data name="ExpeditionProbablyComplete" xml:space="preserve">
+    <value>可能已完整</value>
+  </data>
+  <data name="OverlayRollHint" xml:space="preserve">
+    <value>移動背包裡的物品可看到更多傳聞</value>
+  </data>
+  <data name="ExpeditionComplete" xml:space="preserve">
+    <value>完整</value>
+  </data>
+  <data name="GroupExpeditionTier" xml:space="preserve">
+    <value>探險評級權重</value>
+  </data>
+  <data name="ExpeditionTierHint" xml:space="preserve">
+    <value>島嶼的探險評級是那裡看到的每個傳聞權重的平均（自訂評級優先），顯示平均值達到的最高評級。儲存後生效。</value>
+  </data>
+  <data name="TabletStatus" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="TabTablets" xml:space="preserve">
+    <value>碑牌</value>
+  </data>
+  <data name="TipTabletKind" xml:space="preserve">
+    <value>碑牌的種類。每種各有一個設定檔，下方欄位屬於目前選擇的種類；已有設定檔的種類在清單中有標記。✕ 清除欄位。</value>
+  </data>
+  <data name="TipTabletRemoveProfile" xml:space="preserve">
+    <value>清除欄位：這個種類就沒有設定檔，改以碑牌本身的詞綴查價</value>
+  </data>
+  <data name="TipTabletTolerance" xml:space="preserve">
+    <value>百分比。碑牌詞綴的數值降低這個比例後，作為向交易網站查詢的最低值：36 配 10 % 查 33 以上，2 仍是 2。設定檔的最低值若只差這個比例以內也算符合。</value>
+  </data>
+  <data name="FieldUses" xml:space="preserve">
+    <value>剩餘次數</value>
+  </data>
+  <data name="TipTabletUses" xml:space="preserve">
+    <value>碑牌最初有 10 次，每張地圖用掉 1 次。向交易網站查詢至少還剩這麼多次的碑牌；搜尋文字與說明視窗的判斷也使用這個值。</value>
+  </data>
+  <data name="TipTabletMods" xml:space="preserve">
+    <value>每組最多四個詞綴，與碑牌能有的數量相同</value>
+  </data>
+  <data name="TabletProfileSaved" xml:space="preserve">
+    <value>已儲存「{0}」的設定檔</value>
+  </data>
+  <data name="TipTablets" xml:space="preserve">
+    <value>把搜尋文字貼到倉庫的搜尋框，會標示符合設定檔的這種碑牌。價格是 pathofexile.com 交易網站上符合設定檔的最便宜碑牌（不含傳奇），只有按「重新查價」才會查詢。在說明視窗查價時依設定檔查詢；沒有設定檔的種類以碑牌本身查詢。網站限制每十秒只能查詢幾次，本程式會遵守。</value>
+  </data>
+  <data name="TooltipExact" xml:space="preserve">
+    <value>完全相同，無設定檔</value>
+  </data>
+  <data name="RuleAnd" xml:space="preserve">
+    <value>且</value>
+  </data>
+  <data name="RuleOr" xml:space="preserve">
+    <value>或</value>
+  </data>
+  <data name="RuleNot" xml:space="preserve">
+    <value>不含</value>
+  </data>
+  <data name="RuleGroup" xml:space="preserve">
+    <value>群組 {0}</value>
+  </data>
+  <data name="AddGroup" xml:space="preserve">
+    <value>新增群組</value>
+  </data>
+  <data name="TipAddGroup" xml:space="preserve">
+    <value>在這組後面新增一組；組內各列依該組的方式合併，各組之間必須全部成立。</value>
+  </data>
+  <data name="TipRemoveGroup" xml:space="preserve">
+    <value>刪除這一組與其中各列</value>
+  </data>
+  <data name="TipGroupKind" xml:space="preserve">
+    <value>且：組內每一列都必須有。或：至少有一列。不含：都不能有。所有群組必須同時成立。</value>
+  </data>
+  <data name="UnsavedProfile" xml:space="preserve">
+    <value>「{0}」有未儲存的變更，離開前要儲存嗎？</value>
+  </data>
+  <data name="ExactPriceKey" xml:space="preserve">
+    <value>強制即時查價</value>
+  </data>
+  <data name="TipExactPriceKey" xml:space="preserve">
+    <value>指著換界石或碑牌時：不使用設定檔，以物品本身的所有數值與詞綴向交易網站查價，直到滑鼠移開。點一下欄位，再按下要用的按鍵。</value>
+  </data>
+  <data name="TradeBusy" xml:space="preserve">
+    <value>交易網站忙碌，{0} 秒後再試</value>
+  </data>
+  <data name="TradeNoRates" xml:space="preserve">
+    <value>等待 poe.ninja 的匯率</value>
+  </data>
+  <data name="RefreshProfilePrice" xml:space="preserve">
+    <value>重新查價</value>
+  </data>
+  <data name="ProfilePriceAsk" xml:space="preserve">
+    <value>→ 重新查價</value>
+  </data>
+  <data name="ExactKeyTaken" xml:space="preserve">
+    <value>強制即時查價的按鍵 {0} 已被另外兩個快速鍵使用，因此停用。請在設定視窗另選一個。</value>
+  </data>
+  <data name="TradeInPerson" xml:space="preserve">
+    <value>包含進階倉庫頁籤（賣家在線）</value>
+  </data>
+  <data name="CaptureGameWindow" xml:space="preserve">
+    <value>只擷取遊戲視窗</value>
+  </data>
+  <data name="TipCaptureGameWindow" xml:space="preserve">
+    <value>直接讀取遊戲視窗的畫面：價格不會被自己讀到，錄影軟體（NVIDIA、OBS、Game Bar）也錄得到價格。關閉時改讀螢幕，錄影中看不到價格。需要 Windows 11；Windows 10 一律讀螢幕。讀取視窗也比較省效能（每次約 2 毫秒，讀螢幕約 8 毫秒）。</value>
+  </data>
+  <data name="CaptureFellBack" xml:space="preserve">
+    <value>擷取遊戲視窗沒有得到畫面，改讀螢幕直到下次啟動；這段期間錄影看不到價格。</value>
+  </data>
+  <data name="CaptureUnavailable" xml:space="preserve">
+    <value>這個 Windows 版本擷取遊戲視窗時會出現外框（需要 Windows 11），改讀螢幕；錄影看不到價格。</value>
+  </data>
+  <data name="TipTradeInPerson" xml:space="preserve">
+    <value>換界石與碑牌查價時要計入哪些賣單。預設只計「立即購買」（安格的商人頁籤，賣家離線也能買）。勾選後也計入賣家在線的進階倉庫頁籤（密語當面交易）。離線賣家一律不計。</value>
+  </data>
+  <data name="WaystoneStatus" xml:space="preserve">
+    <value>換界石（階級 {0}）· {1}</value>
+  </data>
+  <data name="WaystoneNoPrice" xml:space="preserve">
+    <value>沒有賣單</value>
+  </data>
+  <data name="WaystonePriceOff" xml:space="preserve">
+    <value>即時查價已關閉</value>
+  </data>
+  <data name="TabWaystones" xml:space="preserve">
+    <value>換界石</value>
+  </data>
+  <data name="GroupWaystoneSearch" xml:space="preserve">
+    <value>倉庫搜尋文字</value>
+  </data>
+  <data name="WaystoneCopy" xml:space="preserve">
+    <value>複製</value>
+  </data>
+  <data name="WaystoneSearchLength" xml:space="preserve">
+    <value>{0}／{1} 字元</value>
+  </data>
+  <data name="WaystoneSearchTooLong" xml:space="preserve">
+    <value>超過遊戲搜尋框的長度：請減少詞綴或數值。</value>
+  </data>
+  <data name="WaystoneSearchCopied" xml:space="preserve">
+    <value>已複製搜尋文字</value>
+  </data>
+  <data name="WaystoneProfileNoPrice" xml:space="preserve">
+    <value>沒有賣單</value>
+  </data>
+  <data name="WaystonePriceAsking" xml:space="preserve">
+    <value>正在查價…</value>
+  </data>
+  <data name="GroupWaystoneProfile" xml:space="preserve">
+    <value>設定檔</value>
+  </data>
+  <data name="FieldItemRarity" xml:space="preserve">
+    <value>物品稀有度</value>
+  </data>
+  <data name="FieldPackSize" xml:space="preserve">
+    <value>怪群大小</value>
+  </data>
+  <data name="FieldMonsterRarity" xml:space="preserve">
+    <value>怪物稀有度</value>
+  </data>
+  <data name="FieldEffectiveness" xml:space="preserve">
+    <value>怪物效能</value>
+  </data>
+  <data name="FieldDropChance" xml:space="preserve">
+    <value>換界石掉落機率</value>
+  </data>
+  <data name="FieldTier" xml:space="preserve">
+    <value>階級</value>
+  </data>
+  <data name="FieldRevives" xml:space="preserve">
+    <value>可用的復活數</value>
+  </data>
+  <data name="FieldTo" xml:space="preserve">
+    <value>到</value>
+  </data>
+  <data name="FieldCorrupted" xml:space="preserve">
+    <value>已汙染</value>
+  </data>
+  <data name="WaystoneCorruptedAny" xml:space="preserve">
+    <value>不限</value>
+  </data>
+  <data name="WaystoneCorruptedYes" xml:space="preserve">
+    <value>已汙染</value>
+  </data>
+  <data name="WaystoneCorruptedNo" xml:space="preserve">
+    <value>未汙染</value>
+  </data>
+  <data name="WaystoneAddMod" xml:space="preserve">
+    <value>新增詞綴</value>
+  </data>
+  <data name="WaystoneMinValue" xml:space="preserve">
+    <value>至少</value>
+  </data>
+  <data name="WaystoneTolerance" xml:space="preserve">
+    <value>容許誤差 %</value>
+  </data>
+  <data name="TipWaystoneTolerance" xml:space="preserve">
+    <value>百分比。換界石本身的數值各降低這個比例後，作為向交易網站查詢的最低值：59 % 稀有度配 10 % 查 54 % 以上。設定檔的最低值若只差這個比例以內也算符合。設定檔排除的詞綴在查詢時同樣排除。</value>
+  </data>
+  <data name="TipWaystones" xml:space="preserve">
+    <value>把搜尋文字貼到倉庫的搜尋框，會標示符合設定檔的換界石。價格是 pathofexile.com 交易網站上符合設定檔的最便宜換界石，只有按「重新查價」才會查詢（立即購買；勾選「包含進階倉庫頁籤」時也計入在線賣家）。網站限制每十秒只能查詢幾次，本程式會遵守，同一顆換界石最多每十分鐘查一次。</value>
+  </data>
+  <data name="GroupWaystoneMods" xml:space="preserve">
+    <value>詞綴</value>
+  </data>
+  <data name="TipWaystoneFilter" xml:space="preserve">
+    <value>輸入詞綴的部分文字，清單只顯示含有它的詞綴。</value>
+  </data>
+  <data name="WaystoneListings_one" xml:space="preserve">
+    <value>{0} 筆賣單</value>
+  </data>
+  <data name="WaystoneListings_other" xml:space="preserve">
+    <value>{0} 筆賣單</value>
+  </data>
+  <data name="TipWaystoneProfile" xml:space="preserve">
+    <value>已儲存的設定檔。輸入新名稱即以目前欄位建立新設定檔，按「儲存」後保存。✕ 刪除所選設定檔。</value>
+  </data>
+  <data name="TipWaystoneSaveProfile" xml:space="preserve">
+    <value>儲存這個設定檔（與程式設定分開保存）</value>
+  </data>
+  <data name="WaystoneProfileSaved" xml:space="preserve">
+    <value>已儲存設定檔「{0}」</value>
+  </data>
+  <data name="TipWaystoneRefreshPrice" xml:space="preserve">
+    <value>向交易網站查詢符合設定檔的最便宜物品。只有這個按鈕會查詢：網站十秒內只允許幾次，遊戲中的即時查價也需要用到。</value>
+  </data>
+  <data name="WaystonePricesLoading" xml:space="preserve">
+    <value>正在載入價格…</value>
+  </data>
+  <data name="GroupProperties" xml:space="preserve">
+    <value>屬性</value>
+  </data>
+  <data name="LiveTradePrice" xml:space="preserve">
+    <value>換界石／碑牌即時查價</value>
+  </data>
+  <data name="TipLiveTradePrice" xml:space="preserve">
+    <value>指著換界石或碑牌時，向官方交易網站查詢條件相近的最便宜賣單，價格顯示在標題列右端。關閉時不查詢也不顯示；「強制即時查價」鍵仍可使用。</value>
+  </data>
+  <data name="NoticeTitle" xml:space="preserve">
+    <value>第一次啟動前請先閱讀</value>
+  </data>
+  <data name="NoticeText" xml:space="preserve">
+    <value>這是 Path of Exile 1／2 的第三方工具，不是官方軟體。使用前請先了解它做什麼：
+
+• 預設是「按鍵讀取」：你按一次快速鍵，它讀取一次遊戲視窗的畫面，辨識物品名稱並在旁邊顯示價格。「自動讀取」預設關閉，開啟前會另外說明。
+• 不替你按鍵、不點滑鼠、不撿物品、不自動交易。
+• 不讀寫遊戲記憶體、不注入程式、不攔截網路封包、不修改遊戲檔案。唯一讀取的遊戲檔案是設定檔（語言與介面大小）與 Client.txt（遊戲版本與所在區域）。
+• 不連線到遊戲伺服器，不需要帳號、密碼或 Cookie。只連線到 poe.ninja 與 poecdn（價格與圖示）、官方交易網站（換界石與碑牌查價）、社群傳聞表（gnejs.app 與公開的 Google 試算表）與 GitHub（更新）。
+• Grinding Gear Games 不核准任何第三方工具，並保留對任何帳號採取行動的權利。沒有人能保證零封號風險，請自行判斷並承擔風險。
+
+官方說法與出處請看：說明 →「第三方工具與官方規範」。</value>
+  </data>
+  <data name="NoticeRun" xml:space="preserve">
+    <value>我了解，開始使用</value>
+  </data>
+  <data name="NoticeQuit" xml:space="preserve">
+    <value>離開</value>
+  </data>
+  <data name="UnsavedTitle" xml:space="preserve">
+    <value>尚未儲存的變更</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>捨棄</value>
+  </data>
+  <data name="UnsavedProfileQuit" xml:space="preserve">
+    <value>「{0}」有未儲存的變更，結束前要儲存嗎？</value>
+  </data>
+  <data name="TradeUnreachable" xml:space="preserve">
+    <value>無法連線到交易網站（{0}），{1} 秒後再試</value>
+  </data>
+  <data name="TooltipNotRead" xml:space="preserve">
+    <value>無法讀取說明視窗的文字，沒有價格</value>
+  </data>
+  <data name="ProfileRemoved" xml:space="preserve">
+    <value>已刪除設定檔「{0}」。</value>
+  </data>
+  <data name="InvalidInTab" xml:space="preserve">
+    <value>沒有儲存：「{0}」頁有欄位不是數字。</value>
+  </data>
+  <data name="ModUnknown" xml:space="preserve">
+    <value>詞綴「{0}」已不在遊戲的清單中，該列留空。請重新選擇後儲存。</value>
+  </data>
+  <data name="GameLanguageNotRead" xml:space="preserve">
+    <value>不支援遊戲語言「{0}」：需要繁體中文、英文或德文用戶端。</value>
+  </data>
+  <data name="SwitchRumours" xml:space="preserve">
+    <value>探險（傳聞）</value>
+  </data>
+  <data name="SwitchRemnant" xml:space="preserve">
+    <value>探險（遺跡）</value>
+  </data>
+  <data name="TabRunes" xml:space="preserve">
+    <value>符文</value>
+  </data>
+  <data name="GroupRunes" xml:space="preserve">
+    <value>遺跡清單的符文</value>
+  </data>
+  <data name="ColumnRune" xml:space="preserve">
+    <value>符文</value>
+  </data>
+  <data name="ColumnEffect" xml:space="preserve">
+    <value>效果</value>
+  </data>
+  <data name="ColumnClass" xml:space="preserve">
+    <value>分類</value>
+  </data>
+  <data name="RuneClassLoot" xml:space="preserve">
+    <value>掉落</value>
+  </data>
+  <data name="RuneClassWeaker" xml:space="preserve">
+    <value>較弱</value>
+  </data>
+  <data name="RuneClassDanger" xml:space="preserve">
+    <value>危險</value>
+  </data>
+  <data name="RuneClassNeutral" xml:space="preserve">
+    <value>中性</value>
+  </data>
+  <data name="RunesHint" xml:space="preserve">
+    <value>符文的分類決定它在遺跡清單中圓點的顏色（標在會傳給後續怪群的那個符文上）。掉落：更多稀有度或稀有怪。較弱：更多怪物，但對掉落沒有額外幫助。危險：只讓怪物更強。中性：白色。預設值依遊戲資料判斷，可自行調整。與設定一起儲存。</value>
+  </data>
+  <data name="ResetRunes" xml:space="preserve">
+    <value>還原預設分類</value>
+  </data>
+  <data name="OverlayRuneChain" xml:space="preserve">
+    <value>符文連鎖 · {0}</value>
+  </data>
+  <data name="ResetChain" xml:space="preserve">
+    <value>重置符文連鎖</value>
+  </data>
+  <data name="RunesNotSaved" xml:space="preserve">
+    <value>無法寫入符文分類：{0}</value>
+  </data>
+  <data name="TabTool" xml:space="preserve">
+    <value>主頁</value>
+  </data>
+  <data name="GroupState" xml:space="preserve">
+    <value>目前狀態</value>
+  </data>
+  <data name="GroupReading" xml:space="preserve">
+    <value>讀取方式</value>
+  </data>
+  <data name="GroupGround" xml:space="preserve">
+    <value>地面掉落物與物品查價（POE1／POE2）</value>
+  </data>
+  <data name="GroupDiagnosis" xml:space="preserve">
+    <value>診斷模式</value>
+  </data>
+  <data name="GroupData" xml:space="preserve">
+    <value>資料與設定</value>
+  </data>
+  <data name="ToolLeaguePoe1" xml:space="preserve">
+    <value>POE1 聯盟</value>
+  </data>
+  <data name="ToolClientLanguage" xml:space="preserve">
+    <value>遊戲語言</value>
+  </data>
+  <data name="TipClientLanguage" xml:space="preserve">
+    <value>自動：讀取遊戲設定檔。只有自動判斷錯誤時才需要指定。</value>
+  </data>
+  <data name="ToolLanguageAuto" xml:space="preserve">
+    <value>自動判斷</value>
+  </data>
+  <data name="ToolLanguageChinese" xml:space="preserve">
+    <value>繁體中文</value>
+  </data>
+  <data name="ToolLanguageEnglish" xml:space="preserve">
+    <value>英文</value>
+  </data>
+  <data name="ToolLanguageGerman" xml:space="preserve">
+    <value>德文（僅 POE2 面板）</value>
+  </data>
+  <data name="ReadByKey" xml:space="preserve">
+    <value>按鍵讀取（建議）</value>
+  </data>
+  <data name="TipReadByKey" xml:space="preserve">
+    <value>每按一次「讀取／隱藏價格」鍵，只讀取一次畫面，價格停留幾秒，角色移動或點滑鼠就消失。這符合官方開發者文件的規定：「Reading from the screen or clipboard may only be performed once per manual key press.」</value>
+  </data>
+  <data name="ToolStands" xml:space="preserve">
+    <value>停留</value>
+  </data>
+  <data name="ToolSeconds" xml:space="preserve">
+    <value>{0} 秒</value>
+  </data>
+  <data name="ReadAutomatically" xml:space="preserve">
+    <value>自動讀取（有風險）</value>
+  </data>
+  <data name="TipReadAutomatically" xml:space="preserve">
+    <value>持續讀取畫面，價格跟著標籤移動。官方開發者文件規定一次按鍵只能讀取一次畫面，自動讀取不符合這項規定，可能導致帳號受到處分。</value>
+  </data>
+  <data name="ToolPerformance" xml:space="preserve">
+    <value>效能</value>
+  </data>
+  <data name="ToolSaver" xml:space="preserve">
+    <value>省效能</value>
+  </data>
+  <data name="ToolBalanced" xml:space="preserve">
+    <value>平衡</value>
+  </data>
+  <data name="ToolFast" xml:space="preserve">
+    <value>快速</value>
+  </data>
+  <data name="TipGround" xml:space="preserve">
+    <value>依地上的物品標籤顯示市價。只標示看名稱就能確定價值的物品（通貨、碎片、精髓、符文、命運卡、技能寶石、價格穩定的傳奇…）；稀有裝備、未鑑定傳奇等不猜測。</value>
+  </data>
+  <data name="TipHover" xml:space="preserve">
+    <value>滑鼠指著物品、說明視窗出現時按快速鍵，直接查這個物品的價格與整疊總價。倉庫、背包、祭祀獎勵、商店都適用。</value>
+  </data>
+  <data name="ToolMinimum" xml:space="preserve">
+    <value>最低顯示價值</value>
+  </data>
+  <data name="ToolUnitLow" xml:space="preserve">
+    <value>混沌石／崇高石</value>
+  </data>
+  <data name="ToolUnitDivine" xml:space="preserve">
+    <value>神聖石</value>
+  </data>
+  <data name="ToolFontSize" xml:space="preserve">
+    <value>字體大小</value>
+  </data>
+  <data name="ToolSize" xml:space="preserve">
+    <value>{0} px</value>
+  </data>
+  <data name="ToolDiagnosisStart" xml:space="preserve">
+    <value>開始診斷</value>
+  </data>
+  <data name="ToolDiagnosisStop" xml:space="preserve">
+    <value>停止並匯出 ZIP</value>
+  </data>
+  <data name="ToolOpenFolder" xml:space="preserve">
+    <value>開啟資料夾</value>
+  </data>
+  <data name="ToolClear" xml:space="preserve">
+    <value>清除診斷資料</value>
+  </data>
+  <data name="ToolClearAsk" xml:space="preserve">
+    <value>刪除這台電腦上的所有診斷 ZIP？</value>
+  </data>
+  <data name="ToolCleared" xml:space="preserve">
+    <value>已清除 {0} 份診斷資料。</value>
+  </data>
+  <data name="TipDiagnosis" xml:space="preserve">
+    <value>記錄辨識文字、比對結果、價格、座標、效能與少量遊戲畫面，用來找出漏標與誤標。按「開始診斷」後正常玩 30～60 分鐘，再按「停止並匯出」。資料只存在這台電腦，不會上傳；只擷取遊戲視窗，左側的聊天與隊伍區域會塗黑。最多保留 5 份，每份上限約 300 MB。分享前請自行看過內容。</value>
+  </data>
+  <data name="ToolDiagnosisRunning" xml:space="preserve">
+    <value>診斷中：{0} 分鐘，已讀取 {1} 次。看到標錯或漏標時按 {2} 記下當時的畫面。</value>
+  </data>
+  <data name="ToolDiagnosisPacking" xml:space="preserve">
+    <value>正在打包…</value>
+  </data>
+  <data name="ToolDiagnosisSaved" xml:space="preserve">
+    <value>已匯出：{0}</value>
+  </data>
+  <data name="ToolDiagnosisFailed" xml:space="preserve">
+    <value>匯出失敗：{0}</value>
+  </data>
+  <data name="ToolProblemSaved" xml:space="preserve">
+    <value>已記下這個畫面</value>
+  </data>
+  <data name="ToolAutoData" xml:space="preserve">
+    <value>自動更新遊戲名稱資料</value>
+  </data>
+  <data name="ToolUpdateData" xml:space="preserve">
+    <value>立即檢查</value>
+  </data>
+  <data name="ToolRollBack" xml:space="preserve">
+    <value>還原上一版資料</value>
+  </data>
+  <data name="ToolSettingsFile" xml:space="preserve">
+    <value>設定檔</value>
+  </data>
+  <data name="ToolBackup" xml:space="preserve">
+    <value>備份</value>
+  </data>
+  <data name="ToolRestore" xml:space="preserve">
+    <value>還原</value>
+  </data>
+  <data name="ToolReset" xml:space="preserve">
+    <value>重設</value>
+  </data>
+  <data name="ToolResetAsk" xml:space="preserve">
+    <value>所有設定會回到預設值，本程式會重新啟動。要繼續嗎？</value>
+  </data>
+  <data name="ToolBackedUp" xml:space="preserve">
+    <value>設定已備份到 {0}</value>
+  </data>
+  <data name="ToolDataChecking" xml:space="preserve">
+    <value>正在檢查名稱資料…</value>
+  </data>
+  <data name="ToolDataUpdated" xml:space="preserve">
+    <value>名稱資料已更新：{0}</value>
+  </data>
+  <data name="ToolDataCurrent" xml:space="preserve">
+    <value>名稱資料已是最新</value>
+  </data>
+  <data name="ToolDataFailed" xml:space="preserve">
+    <value>名稱資料沒有更新（{0}），繼續使用現有版本</value>
+  </data>
+  <data name="ToolRolledBack" xml:space="preserve">
+    <value>{0} 名稱資料已還原為 {1}</value>
+  </data>
+  <data name="ToolNothingToRollBack" xml:space="preserve">
+    <value>{0} 沒有可還原的上一版</value>
+  </data>
+  <data name="ToolGameRunning" xml:space="preserve">
+    <value>遊戲：{0} 執行中</value>
+  </data>
+  <data name="ToolGameNotRunning" xml:space="preserve">
+    <value>遊戲：尚未偵測到（上次為 {0}）</value>
+  </data>
+  <data name="ToolPrices" xml:space="preserve">
+    <value>聯盟：{0} · {1} 筆價格 · 更新於 {2}</value>
+  </data>
+  <data name="ToolNoPrices" xml:space="preserve">
+    <value>價格：尚未載入</value>
+  </data>
+  <data name="ToolNames" xml:space="preserve">
+    <value>名稱資料：POE1 {0} · POE2 {1}</value>
+  </data>
+  <data name="AutomaticTitle" xml:space="preserve">
+    <value>開啟自動讀取？</value>
+  </data>
+  <data name="AutomaticText" xml:space="preserve">
+    <value>自動讀取會持續擷取遊戲畫面。
+
+Path of Exile 官方開發者文件（pathofexile.com/developer/docs）規定：「Reading from the screen or clipboard may only be performed once per manual key press.」（讀取畫面或剪貼簿，每次手動按鍵只能進行一次），並說明違反者可能被終止帳號。
+
+自動讀取不符合這項規定，帳號風險由你自行承擔。不開啟也能使用全部標價功能，只是每次要按一下快速鍵。</value>
+  </data>
+  <data name="AutomaticYes" xml:space="preserve">
+    <value>我了解風險，開啟</value>
+  </data>
+  <data name="FeaturePaused" xml:space="preserve">
+    <value>「{0}」連續失敗，已暫停；其他功能照常運作。遊戲可能更新了這個面板，重新啟動本程式會再試一次。</value>
+  </data>
+  <data name="GroundShown" xml:space="preserve">
+    <value>已標示 {0} 個價格</value>
+  </data>
+  <data name="ReasonNone" xml:space="preserve">
+    <value>有價格</value>
+  </data>
+  <data name="ReasonNotAnItem" xml:space="preserve">
+    <value>不是可估價的物品</value>
+  </data>
+  <data name="ReasonUnclear" xml:space="preserve">
+    <value>辨識不可靠，不顯示價格</value>
+  </data>
+  <data name="ReasonSameName" xml:space="preserve">
+    <value>有同名物品，無法確定</value>
+  </data>
+  <data name="ReasonHidden" xml:space="preserve">
+    <value>價值取決於詞綴，無法估價</value>
+  </data>
+  <data name="ReasonNoQuote" xml:space="preserve">
+    <value>市場沒有價格</value>
+  </data>
+  <data name="ReasonBelowMinimum" xml:space="preserve">
+    <value>低於最低顯示價值</value>
+  </data>
+</root>

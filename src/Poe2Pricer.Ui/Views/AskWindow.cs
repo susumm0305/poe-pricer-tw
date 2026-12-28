@@ -19,7 +19,7 @@ public sealed class AskWindow : Window
     {
         var look = PricerTheme.Load();
         Resources.MergedDictionaries.Add(look);
-        Title = "poe2pricer";
+        Title = Poe2Pricer.Core.AppInfo.ProductName;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;

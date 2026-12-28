@@ -104,7 +104,7 @@ public sealed class SessionRecorder : IDisposable
     public void Panel(string name, string description, int prices, int unknown, Mat? bgr)
     {
         summary.Seen(name);
-        Write("panel", new JsonObject { ["name"] = name, ["prices"] = prices, ["unknown"] = unknown, ["description"] = description, ["frame"] = bgr is null ? null : Picture(bgr, TimeSpan.FromSeconds(6)) });
+        Write("panel", new JsonObject { ["name"] = name, ["prices"] = prices, ["unknown"] = unknown, ["description"] = description, ["frame"] = bgr is null ? null : Picture(bgr, TimeSpan.FromSeconds(6), mask: false) });
     }
 
     // 使用者按下「回報問題」：無論間隔都存下畫面。
@@ -151,7 +151,8 @@ public sealed class SessionRecorder : IDisposable
                 events.WriteLine(data.ToJsonString(Compact));
     }
 
-    private string? Picture(Mat bgr, TimeSpan apart)
+    // mask：整張畫面時塗黑聊天與隊伍區域；只存面板那一塊時不需要。
+    private string? Picture(Mat bgr, TimeSpan apart, bool mask = true)
     {
         var now = time.GetUtcNow();
         lock (gate)
@@ -160,7 +161,7 @@ public sealed class SessionRecorder : IDisposable
                 return null;
             var name = $"f{frames + 1:0000}.jpg";
             var copy = bgr.Clone();
-            foreach (var m in Masked)
+            foreach (var m in mask ? Masked : [])
                 Cv2.Rectangle(copy, new Rect((int)(m.X * copy.Width), (int)(m.Y * copy.Height), (int)(m.Width * copy.Width), (int)(m.Height * copy.Height)), Scalar.Black, -1);
             if (!pictures.TryAdd((Path.Combine(Folder, name), copy)))
             {

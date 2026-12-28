@@ -820,17 +820,6 @@ Einzelheiten: {1}</value>
   <data name="NoticeTitle" xml:space="preserve">
     <value>VOR DEM ERSTEN START</value>
   </data>
-  <data name="NoticeText" xml:space="preserve">
-    <value>poe2pricer ist ein Drittprogramm für Path of Exile 2. Bevor du es neben dem Spiel laufen lässt, solltest du wissen, was es tut.
-
-• Es liest das Bild des Spielfensters und zeichnet Preise darüber: von selbst, wenn eines der Fenster aufgeht, oder auf Alt+F, wie du es in den Einstellungen festlegst.
-• Es drückt keine Tasten und klickt nichts.
-• Es öffnet nicht den Prozess des Spiels, liest nicht seinen Speicher und ändert keine seiner Dateien. Die einzige Datei, die es liest, ist die Einstellungsdatei des Spiels, für Textgröße und Sprache.
-• Es verbindet sich nie mit den Spielservern. Seine Anfragen gehen an poe.ninja und poecdn (Preise und Item-Bilder), die Trade-Seite, die Gerüchte-Tabelle der Community (gnejs.app und ein öffentliches Google-Sheet) und GitHub.
-• Grinding Gear Games gibt kein Drittprogramm frei und kann nach eigenem Ermessen gegen jedes Konto vorgehen. Niemand kann versprechen, dass ein Programm geduldet bleibt. Du nutzt es auf eigenes Risiko.
-
-Was GGG zu Drittprogrammen gesagt hat, mit Quellen, und was das für dieses Programm bedeutet: Hilfe → „Drittprogramme und GGG“.</value>
-  </data>
   <data name="NoticeRun" xml:space="preserve">
     <value>Starten</value>
   </data>

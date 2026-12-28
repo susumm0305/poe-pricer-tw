@@ -6,7 +6,7 @@
         xmlns:core="clr-namespace:Poe2Pricer.Core;assembly=Poe2Pricer.Core"
         xmlns:vm="clr-namespace:Poe2Pricer.Ui.ViewModels"
         xmlns:views="clr-namespace:Poe2Pricer.Ui.Views"
-        Title="poe2pricer"
+        Title="{x:Static core:AppInfo.ProductName}"
         SizeToContent="WidthAndHeight" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <!-- The Windows title bar is gone, the window draws every part of itself.

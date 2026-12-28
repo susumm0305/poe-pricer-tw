@@ -15,6 +15,7 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
     public const string Channel = "https://github.com/susumm0305/poe-pricer-tw/releases/download/data/";
 
     private readonly Lock gate = new();
+    private readonly Dictionary<GameId, NameData> loaded = [];
 
     // 換上新版或還原之後。
     public event Action<GameId>? Changed;
@@ -28,20 +29,23 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
     public NameData Load(GameId game)
     {
         lock (gate)
+            return loaded.TryGetValue(game, out var data) ? data : loaded[game] = Read(game);
+    }
+
+    private NameData Read(GameId game)
+    {
+        var own = NameData.Load(Shipped(game));
+        if (!File.Exists(Active(game)))
+            return own;
+        try
         {
-            var own = NameData.Load(Shipped(game));
-            if (!File.Exists(Active(game)))
-                return own;
-            try
-            {
-                var active = NameData.Load(Active(game));
-                return active.Game == game && Compare(active.Patch, own.Patch) >= 0 ? active : own;
-            }
-            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
-            {
-                log?.Invoke($"名稱資料 {game.Shown()} 無法使用，改用隨程式安裝的版本：{e.Message}");
-                return own;
-            }
+            var active = NameData.Load(Active(game));
+            return active.Game == game && Compare(active.Patch, own.Patch) >= 0 ? active : own;
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            log?.Invoke($"名稱資料 {game.Shown()} 無法使用，改用隨程式安裝的版本：{e.Message}");
+            return own;
         }
     }
 
@@ -57,6 +61,7 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
             var rejected = Hash(File.ReadAllBytes(Active(game)));
             File.Move(Previous(game), Active(game), overwrite: true);
             File.WriteAllText(Note(Active(game)), rejected);
+            loaded.Remove(game);
         }
         Changed?.Invoke(game);
         return true;
@@ -105,6 +110,7 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
             File.WriteAllBytes(part, body);
             File.Copy(File.Exists(Active(game)) ? Active(game) : Shipped(game), Previous(game), overwrite: true);
             File.Move(part, Active(game), overwrite: true);
+            loaded.Remove(game);
         }
         Changed?.Invoke(game);
     }
