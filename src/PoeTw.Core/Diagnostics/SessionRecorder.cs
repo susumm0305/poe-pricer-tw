@@ -83,7 +83,7 @@ public sealed class SessionRecorder : IDisposable
         var o = new JsonObject
         {
             ["x"] = l.Box.X, ["y"] = l.Box.Y, ["w"] = l.Box.Width, ["h"] = l.Box.Height, ["text"] = l.Text, ["confidence"] = Math.Round(l.Confidence, 3), ["ms"] = Math.Round(l.Milliseconds, 1),
-            ["english"] = l.Item?.Name.English, ["count"] = l.Item?.Count ?? 1, ["margin"] = Math.Round(l.Match.Margin, 1), ["rival"] = l.Match.Rival, ["reason"] = p.Reason.ToString(),
+            ["english"] = l.Item?.Name.English, ["count"] = l.Item?.Count ?? 1, ["margin"] = double.IsFinite(l.Match.Margin) ? Math.Round(l.Match.Margin, 1) : null, // 沒有第二個候選時為無限大 ["rival"] = l.Match.Rival, ["reason"] = p.Reason.ToString(),
         };
         if (p.Quote is { } q)
             (o["low"], o["divine"], o["category"], o["priceAt"], o["listings"]) = (Math.Round(p.Low, 4), Math.Round(p.Divine, 6), q.Category, q.At.ToString("o"), q.Listings);
@@ -146,9 +146,16 @@ public sealed class SessionRecorder : IDisposable
     {
         data["at"] = time.GetUtcNow().ToString("o");
         data["kind"] = kind;
-        lock (gate)
-            if (!finished)
-                events.WriteLine(data.ToJsonString(Compact));
+        try
+        {
+            lock (gate)
+                if (!finished)
+                    events.WriteLine(data.ToJsonString(Compact));
+        }
+        catch (IOException)
+        {
+            // 磁碟滿了：少一筆紀錄，不影響標價。
+        }
     }
 
     // mask：整張畫面時塗黑聊天與隊伍區域；只存面板那一塊時不需要。
@@ -180,7 +187,7 @@ public sealed class SessionRecorder : IDisposable
             using (picture)
                 try
                 {
-                    Cv2.ImEncode(".jpg", picture, out var data, new ImageEncodingParam(ImwriteFlags.JpegQuality, 95));
+                    Cv2.ImEncode(".jpg", picture, out var data, new ImageEncodingParam(ImwriteFlags.JpegQuality, 95), new ImageEncodingParam((ImwriteFlags)7 /* IMWRITE_JPEG_SAMPLING_FACTOR 4:4:4 */, 0x111111));
                     File.WriteAllBytes(file, data);
                     Interlocked.Add(ref bytes, data.Length);
                 }

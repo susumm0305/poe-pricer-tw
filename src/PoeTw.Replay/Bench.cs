@@ -136,7 +136,7 @@ public static class Bench
             using var image = Cv2.ImRead(file);
             var scan = reader.Read(image, height);
             score.Milliseconds.Add(scan.DetectMilliseconds + scan.ReadMilliseconds);
-            var found = ItemTooltip.Find(scan.Texts, reader.Matcher.Index, new Point((int)t["pointer"]![0]!, (int)t["pointer"]![1]!));
+            var found = ItemTooltip.Find(scan.Lines, reader.Matcher.Index, new Point((int)t["pointer"]![0]!, (int)t["pointer"]![1]!));
             score.Labels++;
             score.Priced++;
             string wanted = $"{t["english"]} ×{t["count"]} 等級 {t["level"]} 品質 {t["quality"]} 汙染 {(bool)t["corrupted"]!}".ToLowerInvariant();

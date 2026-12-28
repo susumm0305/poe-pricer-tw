@@ -40,11 +40,11 @@ public static class SessionReplay
             var scan = readers((string)e["game"]! == "poe1" ? GameId.Poe1 : GameId.Poe2, (string)e["language"]! != "en").Read(image, height);
             before.Add((double)e["detectMs"]! + (double)e["readMs"]!);
             after.Add(scan.DetectMilliseconds + scan.ReadMilliseconds);
-            var old = e["labels"]!.AsArray().Select(l => new Seen(new((int)l!["x"]!, (int)l["y"]!, (int)l["w"]!, (int)l["h"]!), (string?)l["english"], (int)l["count"]!, (string)l["text"]!)).ToArray();
-            var now = scan.Texts.Where(t => !SessionRecorder.IsMasked(t.Box, image.Size())).Select(t => new Seen(t.Box, t.Item?.Name.English, t.Item?.Count ?? 1, t.Text)).ToList();
+            var old = e["labels"]!.AsArray().Select(l => new Seen(new((int)l!["x"]!, (int)l["y"]!, (int)l["w"]!, (int)l["h"]!), (string?)l["english"], (int)l["count"]!, (string)l["text"]!)).Where(o => !Blackened(o.Box, image.Size())).ToArray();
+            var now = scan.Texts.Where(t => !Blackened(t.Box, image.Size())).Select(t => new Seen(t.Box, t.Item?.Name.English, t.Item?.Count ?? 1, t.Text)).ToList();
             foreach (var o in old.Where(o => o.English is not null))
             {
-                var n = now.FirstOrDefault(n => Overlap(n.Box, o.Box) > .4);
+                var n = now.Where(n => Overlap(n.Box, o.Box) > .4).MaxBy(n => Overlap(n.Box, o.Box));
                 if (n is not null)
                     now.Remove(n);
                 if (n?.English == o.English && n?.Count == o.Count)
@@ -66,6 +66,10 @@ public static class SessionReplay
         return new() { ["frames"] = frames, ["same"] = same, ["changed"] = changed, ["lost"] = lost, ["gained"] = gained };
     }
 
+    // 保存的畫面塗黑了聊天與隊伍區域：碰到塗黑處的標籤當時是完整的，現在不是，不能比較。
+    private static bool Blackened(Rect box, Size picture) => SessionRecorder.Masked.Any(m =>
+        box.X < (m.X + m.Width) * picture.Width && box.Right > m.X * picture.Width && box.Y < (m.Y + m.Height) * picture.Height && box.Bottom > m.Y * picture.Height);
+
     private static double Overlap(Rect a, Rect b)
     {
         var both = a & b;
@@ -81,7 +85,7 @@ public static class SessionReplay
         string name = $"{Path.GetFileNameWithoutExtension(path)}-{Path.GetFileNameWithoutExtension(frame)}";
         using var image = Cv2.ImRead(Path.Combine(folder, frame));
         Cv2.ImWrite(Path.Combine(target, name + ".png"), image);
-        var labels = new JsonArray([.. e["labels"]!.AsArray().Select(l => (JsonNode)new JsonObject
+        var labels = new JsonArray([.. e["labels"]!.AsArray().Where(l => !Blackened(new((int)l!["x"]!, (int)l["y"]!, (int)l["w"]!, (int)l["h"]!), image.Size())).Select(l => (JsonNode)new JsonObject
         {
             ["text"] = (string)l!["text"]!, ["english"] = (string?)l["english"], ["count"] = (int)l["count"]!, ["x"] = (int)l["x"]!, ["y"] = (int)l["y"]!, ["w"] = (int)l["w"]!, ["h"] = (int)l["h"]!, ["px"] = (int)((int)l["h"]! / 1.4),
         })]);

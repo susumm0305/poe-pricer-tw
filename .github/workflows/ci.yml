@@ -53,6 +53,7 @@ jobs:
             $env:POE2PRICER_TAB = "$tab"
             $run = Start-Process $exe.FullName -ArgumentList '--render-settings', "$PWD/pictures/tab$tab.png" -Wait -PassThru -NoNewWindow
             if ($run.ExitCode -ne 0) { throw "tab $tab ended with $($run.ExitCode)" }
+            "PICTURE $tab " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/pictures/tab$tab.png"))
           }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -164,6 +164,24 @@ def tooltip(rng, names_file, items, fonts):
     return canvas, truth
 
 
+# 物品欄或倉庫開著時，面板蓋住一側的地面標籤。名稱被蓋住的標籤不該有價格（english 為 null）；只蓋到留白的仍是完整名稱。
+def panel(rng, canvas, truth):
+    width, left = rng.randrange(780, 960), rng.random() < .5
+    x0 = 0 if left else W - width
+    colour = rng.choice([(70, 58, 44), (34, 30, 28), (96, 84, 66)])
+    noise = Image.fromarray(np.random.default_rng(rng.randrange(1 << 30)).integers(0, 60, (H // 8, width // 8), np.uint8)).resize((width, H), Image.BICUBIC)
+    cover = Image.fromarray(np.clip(np.asarray(noise, int)[..., None] - 30 + np.array(colour), 0, 255).astype(np.uint8))
+    ImageDraw.Draw(cover).rectangle((width - 10 if left else 0, 0, width if left else 9, H), fill=(120, 96, 58))
+    canvas.paste(cover, (x0, 0))
+    seen = []
+    for t in truth:
+        hidden = x0 + width - t["x"] if left else t["x"] + t["w"] - x0
+        if hidden >= t["w"]:
+            continue
+        seen.append(t if hidden <= t["px"] * .3 else dict(t, english=None))
+    return canvas, seen
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--data", type=pathlib.Path, required=True)
@@ -177,12 +195,14 @@ def main():
     fonts = {px: ImageFont.truetype(a.font, px) for px in (18, 20, 22, 24, 28, 32, 36)}
     for game in ("poe1", "poe2"):
         items, gear = names(a.data / f"names-{game}.json", set(priced[game]))
-        for kind in ("sparse", "dense"):
+        for kind in ("sparse", "dense", "panel"):
             folder = a.out / f"{game}-{kind}"
             folder.mkdir(parents=True, exist_ok=True)
             for i in range(a.count):
                 rng = random.Random(f"{a.seed}/{game}/{kind}/{i}")
-                image, truth = scene(rng, items, gear, fonts, kind == "dense")
+                image, truth = scene(rng, items, gear, fonts, kind != "sparse")
+                if kind == "panel":
+                    image, truth = panel(rng, image, truth)
                 image.save(folder / f"{i:02}.png", compress_level=1)
                 (folder / f"{i:02}.json").write_text(json.dumps(dict(game=game, labels=truth), ensure_ascii=False), encoding="utf-8")
             print(folder, a.count)

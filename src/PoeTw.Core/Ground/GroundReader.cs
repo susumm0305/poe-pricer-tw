@@ -11,9 +11,16 @@ public sealed record GroundText(Rect Box, string Text, float Confidence, LabelMa
     public LabelItem? Item => Match.Item;
     // 傳奇名稱下一行的基底名稱；已鑑定的傳奇才會有兩行。
     public string? Base { get; init; }
+    // 文字前後到底板邊緣的留白（以字高為單位）；不在行首／行尾的一側為 null。
+    internal double? Before { get; init; }
+    internal double? After { get; init; }
 }
 
-public sealed record GroundScan(IReadOnlyList<GroundText> Texts, double DetectMilliseconds, double ReadMilliseconds, int Boxes);
+public sealed record GroundScan(IReadOnlyList<GroundText> Texts, double DetectMilliseconds, double ReadMilliseconds, int Boxes)
+{
+    // 同樣的文字，但沒有排除「看起來被遮住一段」的：物品說明框裡的文字沒有自己的底板，不能用留白判斷。
+    public IReadOnlyList<GroundText> Lines { get; init; } = Texts;
+}
 
 // 一張畫面 → 所有認得出的物品標籤。偵測一次，逐行辨識，再與官方名稱比對。
 public sealed class GroundReader(LineDetector detector, TextRecognizer recognizer, LabelMatcher matcher, int workers = 3)
@@ -25,8 +32,8 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         var clock = Stopwatch.StartNew();
         var boxes = Detect(bgr, detectHeight).Take(most).ToArray();
         double detect = clock.Elapsed.TotalMilliseconds;
-        var texts = ReadLines(bgr, boxes);
-        return new(texts, detect, clock.Elapsed.TotalMilliseconds - detect, boxes.Length);
+        var lines = ReadLines(bgr, boxes);
+        return new(WithBases(Whole(lines)), detect, clock.Elapsed.TotalMilliseconds - detect, boxes.Length) { Lines = WithBases([.. lines]) };
     }
 
     // 標籤的外框，靠近畫面中央的在前。物品名稱至少兩個字：太短的框（堆疊數字、按鍵圖示）不必辨識。
@@ -40,11 +47,25 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
             .ToList();
     }
 
-    public List<GroundText> ReadLines(Mat bgr, IReadOnlyList<Rect> boxes)
+    private List<GroundText> ReadLines(Mat bgr, IReadOnlyList<Rect> boxes)
     {
         var found = new GroundText[boxes.Count][];
         Parallel.For(0, boxes.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = ReadLine(bgr, boxes[i]));
-        return WithBases(found.SelectMany(f => f).ToList());
+        return found.SelectMany(f => f).ToList();
+    }
+
+    // 被面板或其他視窗遮住一段的標籤，剩下的字可能剛好是另一個物品（低階接地精髓 → 接地精髓）。
+    // 完整的標籤前後都有留白；正常的留白多寬由同一張畫面的其他標籤得知，明顯不足的不標價。
+    private double usual;
+
+    private List<GroundText> Whole(List<GroundText> texts)
+    {
+        var sides = texts.SelectMany(t => new[] { t.Before, t.After }).OfType<double>().Order().ToArray();
+        if (sides.Length >= 8)
+            usual = sides[sides.Length / 2];
+        // 七成：要比名稱與「x20」之間的空格寬，否則剛好切在空格上的堆疊會被當成一個。
+        double needed = Math.Min(usual, .5) * .7;
+        return [.. texts.Select(t => t.Item is not null && (t.Before < needed || t.After < needed) ? t with { Match = t.Match with { Item = null, Doubt = Doubt.Unclear } } : t)];
     }
 
     private GroundText[] ReadLine(Mat bgr, Rect box)
@@ -60,7 +81,8 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         // 超出畫面的標籤看不到全部的字。
         if (box.X <= 0 || box.Right >= bgr.Width || Cut(crop, read))
             matches = [.. matches.Select(m => m.Item is null ? m : m with { Item = null, Doubt = Doubt.Unclear })];
-        return matches.Select(m => new GroundText(Around(box, read, m), read.Text, read.Confidence, m, ms)).ToArray();
+        var (before, after) = Padding(crop, read);
+        return matches.Select((m, i) => new GroundText(Around(box, read, m), read.Text, read.Confidence, m, ms) { Before = i == 0 ? before : null, After = i == matches.Count - 1 ? after : null }).ToArray();
     }
 
     // 頭尾的字緊貼外框，表示標籤被切斷：「x20」只剩「x2」，價格會差十倍，寧可不顯示。
@@ -69,9 +91,62 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
         var chars = read.Chars.Where(c => c.Char != ' ').ToArray();
         if (chars.Length == 0)
             return false;
+        // 沒有名稱以間隔號開頭或結尾：另一半被遮住了。
+        if (chars[0].Char is '·' or '．' || chars[^1].Char is '·' or '．')
+            return true;
         double em = crop.Height / 1.4;
         static double Half(char c) => c > 0x2E80 ? .45 : .23;
         return chars[0].At * crop.Width < em * Half(chars[0].Char) || (1 - chars[^1].At) * crop.Width < em * Half(chars[^1].Char);
+    }
+
+    // 第一個字之前與最後一個字之後，底板顏色一致、沒有筆畫的寬度。
+    private static (double? Before, double? After) Padding(Mat crop, LineRead read)
+    {
+        var chars = read.Chars.Where(c => c.Char != ' ').ToArray();
+        if (chars.Length < 2)
+            return (null, null);
+        var (spread, level, _) = Columns(crop, 0, crop.Width);
+        double em = crop.Height / 1.4;
+        int first = Math.Clamp((int)(chars[0].At * crop.Width), 0, crop.Width - 1), last = Math.Clamp((int)(chars[^1].At * crop.Width), 0, crop.Width - 1);
+        // 筆畫的門檻只看文字本身：旁邊的亮框線或地面會使暗色文字被當成沒有筆畫。
+        int limit = Math.Max(12, spread[first..(last + 1)].Order().ElementAt((last - first) * 9 / 10) / 3);
+        // 底板的亮度：從這一側往內最近的幾行空白（同一框裡的兩個標籤底色可能不同）。
+        double? Plate(int at, int step) =>
+            Enumerable.Range(1, Math.Max(1, last - first)).Select(i => at - step * i).Where(x => x >= first && x <= last && spread[x] <= limit).Take(5).Select(x => (double?)level[x]).Order().ToArray() is { Length: > 0 } near ? near[near.Length / 2] : null;
+        double? Side(int at, char c, int step)
+        {
+            if (Plate(at, step) is not { } plate)
+                return null;
+            // 從字的位置往外一個多字寬內，最長的一段底板。偏旁之間的空隙比留白窄；辨識給的字位置有誤差，所以不假設字的邊緣在哪裡。
+            int most = (int)(em * 1.35), run = 0, other = 0, blank = 0;
+            for (int i = 1; i <= most && at + step * i is >= 0 and var x && x < crop.Width; i++)
+            {
+                bool plain = spread[x] <= limit, same = Math.Abs(level[x] - plate) <= 26;
+                run = plain && same ? run + 1 : 0;
+                other = plain && !same ? other + 1 : 0;
+                if (other == 3)
+                    break; // 底板到此為止，後面是蓋住它的面板。只有一兩行的是筆畫的淡邊。
+                blank = Math.Max(blank, run);
+            }
+            return blank / em;
+        }
+        return (Side(first, chars[0].Char, -1), Side(last, chars[^1].Char, 1));
+    }
+
+    // 每一行像素的明暗差與平均亮度；明暗差超過 Limit 的算有筆畫。
+    private static (int[] Spread, double[] Level, int Limit) Columns(Mat crop, int from, int width)
+    {
+        using var part = new Mat(crop, new Rect(from, crop.Height / 8, width, crop.Height * 3 / 4));
+        using var gray = new Mat();
+        Cv2.CvtColor(part, gray, ColorConversionCodes.BGR2GRAY);
+        using var high = new Mat();
+        using var low = new Mat();
+        using var mean = new Mat();
+        Cv2.Reduce(gray, high, ReduceDimension.Row, ReduceTypes.Max, -1);
+        Cv2.Reduce(gray, low, ReduceDimension.Row, ReduceTypes.Min, -1);
+        Cv2.Reduce(gray, mean, ReduceDimension.Row, ReduceTypes.Avg, MatType.CV_64F);
+        var spread = Enumerable.Range(0, width).Select(x => high.At<byte>(0, x) - low.At<byte>(0, x)).ToArray();
+        return (spread, Enumerable.Range(0, width).Select(x => mean.At<double>(0, x)).ToArray(), Math.Max(12, spread.Max() / 3));
     }
 
     // 這個物品的外框。暗字暗底的標籤，底板外的雜亂地面會被當成筆畫而使外框多出好幾個字寬，
@@ -114,15 +189,8 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
 
     private static (int Start, int Length) Blank(Mat crop, int from, int to)
     {
-        using var part = new Mat(crop, new Rect(from, crop.Height / 8, Math.Max(1, to - from), crop.Height * 3 / 4));
-        using var gray = new Mat();
-        Cv2.CvtColor(part, gray, ColorConversionCodes.BGR2GRAY);
-        using var high = new Mat();
-        using var low = new Mat();
-        Cv2.Reduce(gray, high, ReduceDimension.Row, ReduceTypes.Max, -1);
-        Cv2.Reduce(gray, low, ReduceDimension.Row, ReduceTypes.Min, -1);
-        var spread = Enumerable.Range(0, gray.Width).Select(x => high.At<byte>(0, x) - low.At<byte>(0, x)).ToArray();
-        int limit = Math.Max(12, spread.Max() / 3), best = 0, bestStart = 0, start = 0;
+        var (spread, _, limit) = Columns(crop, from, Math.Max(1, to - from));
+        int best = 0, bestStart = 0, start = 0;
         for (int x = 0; x <= spread.Length; x++)
             if (x == spread.Length || spread[x] > limit)
             {

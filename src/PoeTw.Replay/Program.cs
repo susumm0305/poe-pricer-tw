@@ -40,7 +40,7 @@ switch (words.FirstOrDefault())
             var score = folder.EndsWith("tooltip") ? Bench.Tooltips(folder, Reader, height, options.ContainsKey("list")) : Bench.Still(folder, Reader, height, options.ContainsKey("list"));
             Console.WriteLine($"{Path.GetFileName(folder)}：{score}");
             report[Path.GetFileName(folder)] = score.Json();
-            foreach (var miss in Bench.Below(score, dense: Path.GetFileName(folder).EndsWith("dense")))
+            foreach (var miss in Bench.Below(score, dense: !Path.GetFileName(folder).EndsWith("sparse")))
             {
                 passed = false;
                 Console.WriteLine($"  未達標：{miss}");

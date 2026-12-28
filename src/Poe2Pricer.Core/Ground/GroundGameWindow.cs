@@ -81,7 +81,7 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
     }
 
     private static ItemTooltip? Hover(GroundScan scan, GroundReader reader, GameCapture.Frame frame) =>
-        ItemTooltip.Find(scan.Texts, reader.Matcher.Index, frame.Pointer is { } p ? new Point(p.X, p.Y) : null);
+        ItemTooltip.Find(scan.Lines, reader.Matcher.Index, frame.Pointer is { } p ? new Point(p.X, p.Y) : null);
 
     // scan：按鍵讀取的結果；自動讀取時為 null，價格來自 Session。tracked：目前追蹤中的價格。
     private sealed record Open(GroundGameWindow Owner, GroundScan? Scan, ItemTooltip? Hover, IReadOnlyList<(GroundPrice Price, Rect Box)> Tracked) : IOpenWindow
