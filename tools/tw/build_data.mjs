@@ -25,7 +25,7 @@ const GAMES = {
 
 // 遊戲組合標籤文字時使用的格式字串（ClientStrings）。沒有的項目直接略過。
 const STRINGS = ['GemOnGroundLevel', 'SupportGemOnGroundTier', 'ItemTierDisplay', 'QualityItem', 'SynthesisedItem', 'ExceptionalItem', 'MutatedUniqueName',
-  'InfectedMap', 'UberInfectedMap', 'ShapedMap', 'MapKeyNameAndTierFormat', 'ItemPopupUnidentified', 'ItemPopupCorrupted', 'ItemDisplayStackSize', 'ItemDisplayStringRarity',
+  'InfectedMap', 'UberInfectedMap', 'ShapedMap', 'MapKeyNameAndTierFormat', 'ItemPopupUnidentified', 'ItemPopupCorrupted', 'ItemRequirementsLabel', 'ItemPopupRequirements', 'Level', 'GraphicsTabQualitySuffix', 'ItemDisplayStringItemLevel', 'ItemDisplayStackSize', 'ItemDisplayStringRarity',
   'ItemDisplayStringClass', 'RitualRewardWindowTitle', 'RitualRewardWindowPoints', 'RitualRewardCurrencyName', 'RitualRewardWindowPrepayButton', 'RitualRewardWindowRerollConfirmationTitle', 'RemnantRecipieAutoDescription'];
 
 const UNUSED = /\[?(DNT|DO NOT USE|UNUSED|WIP)\b|^\s*$|^\.\.\.$/i;
@@ -88,6 +88,7 @@ async function build(game) {
     { name: 'ItemClasses', columns: ['Id', 'Name'] },
     { name: 'Words', columns: ['Wordlist', 'Text2'] },
     { name: 'ClientStrings', columns: ['Id', 'Text'] },
+    { name: 'GemEffects', columns: ['Id', 'Name'] },
   ]);
   const base = table('BaseItemTypes'), classes = table('ItemClasses').en, words = table('Words'), strings = table('ClientStrings');
   const items = new Map(), uniques = new Map(), untranslated = [];
@@ -100,6 +101,13 @@ async function build(game) {
     if (en === zh && /[a-z]/i.test(en)) untranslated.push(en);
     const key = `${en}\t${zh}\t${cls}`;
     if (!items.has(key)) items.set(key, [en, zh, cls]);
+  });
+  // 變異寶石（震盪之電弧）與原寶石共用基底，名稱在 GemEffects。
+  const known = new Set([...items.values()].map(([en]) => en)), gems = table('GemEffects');
+  gems.en.forEach((e, i) => {
+    const en = clean(e.Name), zh = clean(gems.zh[i].Name);
+    if (known.has(en) || UNUSED.test(en) || UNUSED.test(zh)) return;
+    items.set(`${en}\t${zh}\tgem`, [en, zh, 'Active Skill Gem']);
   });
   // 傳奇物品名稱：Words 的 6 號字表。
   words.en.forEach((e, i) => {

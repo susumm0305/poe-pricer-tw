@@ -28,7 +28,10 @@ public sealed record Label(
     // Bounds' width), framed in the Frame colour — the effect of the row the controller's cursor
     // is on.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Frame = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Caption = null
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Caption = null,
+    // Tag: the font size of a price tag at Bounds with the whole text in it, unit included — the
+    // ground labels' (GroundGameWindow).
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] double? Tag = null
 );
 
 public static class Labels

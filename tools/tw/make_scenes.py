@@ -107,6 +107,63 @@ def scene(rng, items, gear, fonts, dense):
     return canvas, truth
 
 
+def tooltip(rng, names_file, items, fonts):
+    """物品說明視窗：置中的名稱、分隔線與說明行；滑鼠指在下方的物品上。背景另有幾行不相干的文字。"""
+    j = json.loads(names_file.read_text(encoding="utf-8"))
+    word = {k: v[1].rstrip(" :：") for k, v in j["strings"].items()}
+    canvas = ground(rng)
+    d = ImageDraw.Draw(canvas)
+    kind = rng.choice(["stack", "stack", "gem", "unique"])
+    count, level, quality, base = 1, None, 0, None
+    lines = []
+    if kind == "stack":
+        zh, en = rng.choice(items)
+        count = rng.choice([1, 2, 5, 13, 20, 47, 300, 1250])
+        lines = [f"{word['ItemDisplayStackSize']}: {count:,} / {rng.choice([10, 20, 5000]):,}", "改造一件物品，重新賦予隨機詞綴", "右鍵點擊此物品再左鍵點擊一件物品來使用", "按住 Shift 點擊以分開堆疊"]
+        colour = (170, 158, 130)
+    elif kind == "gem":
+        en, zh, _ = rng.choice([i for i in j["items"] if i[2] == "Active Skill Gem" and "[" not in i[1]])
+        level, quality = rng.randrange(1, 22), rng.choice([0, 0, 10, 20, 23])
+        lines = ["法術, 投射物, 連鎖", f"{word['Level']}: {level}" + (" (最高等級)" if level == 20 else ""), "消耗: 12 魔力", "施放時間: 0.70 秒"] + ([f"{word['GraphicsTabQualitySuffix']}: +{quality}%"] if quality else []) + [f"{word['ItemRequirementsLabel']}: 等級 {level * 3}, 80 智慧"]
+        colour = (27, 162, 155)
+    else:
+        counts = {}
+        for _, z in j["uniques"]:
+            counts[z] = counts.get(z, 0) + 1
+        taken = {i[1] for i in j["items"]}
+        en, zh = rng.choice([u for u in j["uniques"] if counts[u[1]] == 1 and u[1] not in taken and len(u[1]) > 2])
+        base_en, base_zh, _ = rng.choice([i for i in j["items"] if i[2] in GEAR])
+        base = base_en
+        lines = ["護甲: 512", f"{word['ItemRequirementsLabel']}: 等級 62, 180 力量", "+75 最大生命", "增加 120% 護甲", "火焰抗性 +38%"]
+        colour = (175, 96, 37)
+    if rng.random() < .2 and kind != "stack":
+        lines.append(word["ItemPopupCorrupted"])
+        corrupted = True
+    else:
+        corrupted = False
+    titles = [zh] + ([base_zh] if base else [])
+    head, body = fonts[28], fonts[22]
+    w = int(max([head.getlength(t) for t in titles] + [body.getlength(t) for t in lines])) + 90
+    h = 16 + 38 * len(titles) + 22 + 32 * len(lines) + 14
+    x, y = rng.randrange(40, W - w - 40), rng.randrange(40, H - h - 160)
+    d.rectangle((x, y, x + w, y + h), fill=(8, 8, 8), outline=colour, width=2)
+    at = y + 10
+    truth = dict(english=en, count=count, level=level, quality=quality, corrupted=corrupted, base=base, x=x, y=y, w=w, h=h, pointer=[x + w // 2 + rng.randrange(-60, 60), y + h + 45])
+    for t in titles:
+        d.text((x + (w - head.getlength(t)) / 2, at), t, font=head, fill=colour)
+        at += 38
+    d.line((x + 20, at + 9, x + w - 20, at + 9), fill=colour, width=1)
+    at += 20
+    for t in lines:
+        d.text((x + (w - body.getlength(t)) / 2, at), t, font=body, fill=(136, 136, 255) if t.startswith("+") else (200, 200, 200))
+        at += 32
+    for _ in range(4):
+        px, py = rng.randrange(0, W - 400), rng.randrange(0, H - 60)
+        if px + 400 < x or px > x + w or py + 50 < y or py > y + h:
+            plate(canvas, px, py, rng.choice(items)[0], 24, fonts[24], STYLES[0])
+    return canvas, truth
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--data", type=pathlib.Path, required=True)
@@ -129,6 +186,13 @@ def main():
                 image.save(folder / f"{i:02}.png", compress_level=1)
                 (folder / f"{i:02}.json").write_text(json.dumps(dict(game=game, labels=truth), ensure_ascii=False), encoding="utf-8")
             print(folder, a.count)
+        folder = a.out / f"{game}-tooltip"
+        folder.mkdir(parents=True, exist_ok=True)
+        for i in range(a.count * 3):
+            image, truth = tooltip(random.Random(f"{a.seed}/{game}/tooltip/{i}"), a.data / f"names-{game}.json", items, fonts)
+            image.save(folder / f"{i:02}.png", compress_level=1)
+            (folder / f"{i:02}.json").write_text(json.dumps(dict(game=game, tooltip=truth), ensure_ascii=False), encoding="utf-8")
+        print(folder, a.count * 3)
 
 
 main()

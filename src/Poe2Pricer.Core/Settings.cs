@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Poe2Pricer.Core;
 
 // User settings, stored in %LOCALAPPDATA%\poe2pricer\settings.json.
-public sealed record Settings
+public sealed partial record Settings
 {
     // null: the current softcore league (first non-HC, non-permanent league on poe.ninja).
     public string? League { get; init; }
@@ -54,7 +54,7 @@ public sealed record Settings
 
     // The automatic scan runs: at least one window is ticked.
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool AutoAny => AutoRitual || AutoRumours || AutoRemnant || AutoStash;
+    public bool AutoAny => AutomaticReading && (AutoRitual || AutoRumours || AutoRemnant || AutoStash || GroundPrices);
 
     // Items worth less get no label and do not compete for "most valuable" (default: show all).
     public decimal FloorValue { get; init; }
@@ -103,7 +103,7 @@ public sealed record Settings
 
     // The language of the program window, the status line and the tray (Texts.Languages);
     // log and diagnostics are English whatever stands here.
-    public string Language { get; init; } = Texts.Default;
+    public string Language { get; init; } = GameLanguage.Chinese;
 
     // The game's own settings file (GameConfig), read for the popup size; empty: where the
     // game keeps it, in the documents folder. Not everyone has it there.
@@ -132,7 +132,7 @@ public sealed record Settings
     public static string Folder =>
         Environment.GetEnvironmentVariable("POE2PRICER_FOLDER") is { Length: > 0 } folder
             ? folder
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe2pricer");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.FolderName);
 
     private static string FilePath => Path.Combine(Folder, "settings.json");
 

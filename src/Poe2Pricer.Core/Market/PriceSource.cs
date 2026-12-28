@@ -23,7 +23,8 @@ public interface IPrices
 // the league then chosen, or with its error (code review).
 public sealed class NinjaPrices : IPrices, IDisposable
 {
-    private readonly NinjaClient ninja;
+    private readonly Dictionary<GameId, NinjaClient> clients;
+    private GameId game;
     private readonly Lock gate = new(); // the overlay control and the app window both ask
     private string? league;
     private Task<PriceBook>? loading;
@@ -36,8 +37,9 @@ public sealed class NinjaPrices : IPrices, IDisposable
 
     public NinjaPrices(Settings settings, NinjaClient? client = null, TimeSpan? retryPause = null)
     {
-        league = settings.League;
-        ninja = client ?? new NinjaClient();
+        game = GameId.Poe2;
+        league = settings.LeagueOf(game);
+        clients = new() { [GameId.Poe2] = client ?? new NinjaClient(), [GameId.Poe1] = new NinjaClient(game: GameId.Poe1) };
         this.retryPause = retryPause ?? Tuning.Control.PricesRetryPause;
     }
 
@@ -46,14 +48,18 @@ public sealed class NinjaPrices : IPrices, IDisposable
 
     public PriceBook? Ready => current;
 
-    // true: another league, its prices are being loaded now.
-    public bool Apply(Settings s)
+    public GameId Game => game;
+
+    // true: another league or the other game, its prices are being loaded now.
+    public bool Apply(Settings s, GameId? played = null)
     {
         lock (gate)
         {
-            if (s.League == league)
+            var next = played ?? game;
+            if (next == game && s.LeagueOf(next) == league)
                 return false;
-            league = s.League;
+            game = next;
+            league = s.LeagueOf(next);
             current = null;
             Start(fresh: false, background: false);
             return true;
@@ -97,6 +103,7 @@ public sealed class NinjaPrices : IPrices, IDisposable
         cancel = source;
         var token = source.Token;
         var wanted = league;
+        var ninja = clients[game];
         loadedAt = DateTimeOffset.UtcNow;
         var task = Task.Run(
             async () =>
@@ -137,7 +144,8 @@ public sealed class NinjaPrices : IPrices, IDisposable
     public void Dispose()
     {
         cancel?.Cancel();
-        ninja.Dispose();
+        foreach (var client in clients.Values)
+            client.Dispose();
     }
 }
 

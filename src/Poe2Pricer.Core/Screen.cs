@@ -14,6 +14,9 @@ public interface IGameScreen
     // cannot take the foreground.)
     bool InFront { get; }
 
+    // The game whose window is read.
+    GameId Game => GameId.Poe2;
+
     // The pictures come from the game's window itself (window capture), not from the screen.
     // From the screen, whatever lies over the game is in the picture too — another window, a
     // video — so then no picture is written to disk: the diagnosis keeps its JSON only, and
@@ -49,8 +52,20 @@ public enum FallBackReason { Unavailable, Stopped, Black }
 public sealed class WindowsGameScreen : IGameScreen, IDisposable
 {
     private readonly Timer search;
-    private readonly GameConfig config;
+    private readonly GameConfig configPoe2, configPoe1;
     private volatile int gameProcess;
+    private volatile int game = (int)GameId.Poe2;
+
+    // The settings file of the game being read.
+    private GameConfig config => Game == GameId.Poe1 ? configPoe1 : configPoe2;
+
+    public GameId Game => (GameId)game;
+
+    // Another of the two games is in the window now (off the UI thread).
+    public event Action<GameId>? GameSwitched;
+    // A game window was found (true) or is gone (false).
+    public bool Running => gameWindow != 0;
+    public nint Window => gameWindow;
     private nint gameWindow;
     private bool gameWindowOnly;
     private volatile bool fellBack;
@@ -126,9 +141,10 @@ public sealed class WindowsGameScreen : IGameScreen, IDisposable
         return null;
     }
 
-    public WindowsGameScreen(GameConfig config)
+    public WindowsGameScreen(GameConfig config, GameConfig? poe1 = null)
     {
-        this.config = config;
+        configPoe2 = config;
+        configPoe1 = poe1 ?? config;
         search = new Timer(_ => Search(), null, TimeSpan.Zero, Tuning.Control.GameSearchEvery);
     }
 
@@ -138,6 +154,12 @@ public sealed class WindowsGameScreen : IGameScreen, IDisposable
         GetWindowThreadProcessId(window, out var id);
         int process = window == 0 ? 0 : (int)id;
         bool other = window != 0 && (window != gameWindow || process != gameProcess);
+        // The title is read at every search: the client writes it a moment after its window opens.
+        if (window != 0 && GameCapture.GameOf(window) is { } now && now != Game)
+        {
+            game = (int)now;
+            GameSwitched?.Invoke(now);
+        }
         gameWindow = window;
         gameProcess = process;
         if (other)
@@ -181,7 +203,9 @@ public sealed class WindowsGameScreen : IGameScreen, IDisposable
     // (the game is black). Review R1/R12 (23.10.2026).
     private long troubleSince = -1;
 
-    public GameCapture.Frame? Capture(Box? area = null)
+    public GameCapture.Frame? Capture(Box? area = null) => CaptureOnce(area) is { } frame ? frame with { Game = Game } : null;
+
+    private GameCapture.Frame? CaptureOnce(Box? area)
     {
         if (Retried(area) is { } again)
             return again;
@@ -237,7 +261,7 @@ public sealed class WindowsGameScreen : IGameScreen, IDisposable
             else
                 screen?.Dispose();
         }
-        return shot is null ? null : shot with { Language = config.Language, TextSize = config.TextSize };
+        return shot is null ? null : shot with { Language = config.Language, TextSize = config.TextSize, Game = Game };
     }
 
     public void Dispose() => search.Dispose();

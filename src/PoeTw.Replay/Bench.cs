@@ -124,6 +124,44 @@ public static class Bench
         return score;
     }
 
+    // 滑鼠指向物品的說明視窗：名稱、堆疊數、等級、品質、汙染全部正確才算對。
+    public static Score Tooltips(string folder, Func<GameId, GroundReader> readers, int height, bool list)
+    {
+        var score = new Score();
+        foreach (var file in Directory.GetFiles(folder, "*.png").Order())
+        {
+            var node = JsonNode.Parse(File.ReadAllText(Path.ChangeExtension(file, ".json")))!;
+            var reader = readers((string)node["game"]! == "poe1" ? GameId.Poe1 : GameId.Poe2);
+            var t = node["tooltip"]!;
+            using var image = Cv2.ImRead(file);
+            var scan = reader.Read(image, height);
+            score.Milliseconds.Add(scan.DetectMilliseconds + scan.ReadMilliseconds);
+            var found = ItemTooltip.Find(scan.Texts, reader.Matcher.Index, new Point((int)t["pointer"]![0]!, (int)t["pointer"]![1]!));
+            score.Labels++;
+            score.Priced++;
+            string wanted = $"{t["english"]} ×{t["count"]} 等級 {t["level"]} 品質 {t["quality"]} 汙染 {(bool)t["corrupted"]!}".ToLowerInvariant();
+            if (found is null)
+            {
+                score.Missed["未找到"] = score.Missed.GetValueOrDefault("未找到") + 1;
+                score.Errors.Add($"{Path.GetFileName(file)} 未找到：{wanted}（讀到 {string.Join("｜", scan.Texts.Select(x => x.Text).Take(12))}）");
+                continue;
+            }
+            score.Shown++;
+            string got = $"{found.Title.Item!.Name.English} ×{found.Count} 等級 {found.GemLevel} 品質 {found.GemQuality} 汙染 {found.Corrupted}".ToLowerInvariant();
+            if (got == wanted && found.Title.Base == (string?)t["base"])
+                score.Right++;
+            else
+            {
+                score.Wrong++;
+                score.Errors.Add($"{Path.GetFileName(file)} 錯誤：{wanted} {t["base"]} 讀成 {got} {found.Title.Base}");
+            }
+        }
+        if (list)
+            foreach (var e in score.Errors)
+                Console.WriteLine("  " + e);
+        return score;
+    }
+
     // 與程式顯示價格的規則一致：裝備基底與傳奇名稱（合成畫面沒有第二行）不算有價格。
     private static bool Priceable(GroundText t) => !t.Item!.Name.Unique && !GroundRules.Equipment(t.Item.Name.Class);
 }

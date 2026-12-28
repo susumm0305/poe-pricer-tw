@@ -6,16 +6,16 @@ public static class AppInfo
 {
     // What changed in each version, on github.com; the version number in the window header
     // links to it (opens in the browser on a click, the program itself requests nothing).
-    public const string ChangelogPage = "https://github.com/saxe78/poe2pricer/blob/main/CHANGELOG.md";
+    public const string ChangelogPage = "https://github.com/susumm0305/poe-pricer-tw/releases";
 
     // The repository: where a site operator who sees the program in a log finds its author.
-    public const string Repository = "https://github.com/saxe78/poe2pricer";
+    public const string Repository = "https://github.com/susumm0305/poe-pricer-tw";
 
     // How every request of the program introduces itself (poe.ninja, poecdn, the trade site,
     // GitHub, the rumour sources): the program, its version and the repository, the form
     // operators know ("+URL" for the contact). It proves nothing — anyone can send the same
     // line — it only says who is asking and where to turn.
-    public static string UserAgent => $"poe2pricer/{Version} (+{Repository})";
+    public static string UserAgent => $"poe-price-overlay/{Version}";
 
     // The program's version: <Version> in Directory.Build.props. The build may append the
     // commit after a "+"; that part is not shown.
@@ -23,7 +23,11 @@ public static class AppInfo
         typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "?";
 
     // Name and version as shown to the user: "poe2pricer v0.1.0".
-    public static string NameAndVersion => $"poe2pricer v{Version}";
+    public static string NameAndVersion => $"{ProductName} v{Version}";
+
+    // 繁中版的產品名稱與設定資料夾；與原版分開，兩者可以並存。
+    public const string ProductName = "POE 繁中查價";
+    public const string FolderName = "poe-pricer-tw";
 
     // The game version this release was built and tested against, as the game's log names it
     // (tools/game_version.py; the same as CHANGELOG's "Built and tested against"). The status

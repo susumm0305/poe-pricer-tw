@@ -90,6 +90,11 @@ public sealed class LabelLayer : FrameworkElement
                 DrawFrame(dc, l, frame);
                 continue;
             }
+            if (l.Tag is { } size0 && l.Text is { } tagged)
+            {
+                DrawTag(dc, l, tagged, size0);
+                continue;
+            }
             if (l.Row)
             {
                 DrawRow(dc, l);
@@ -147,6 +152,17 @@ public sealed class LabelLayer : FrameworkElement
     private const double PriceSize = 18;
     private const double SmallestPriceSize = 12;
     private const double OrbSize = 20;
+
+    // A price tag beside a ground label: the text centred in Bounds, on a plate of its own.
+    private static readonly Pen TagEdge = FrozenPen(Color.FromArgb(200, 190, 160, 90), 1);
+
+    private static void DrawTag(DrawingContext dc, Label l, string words, double size)
+    {
+        var text = Format(words, size, ColourOf(l));
+        double w = Math.Max(l.Bounds.Width, text.Width + 10), cy = l.Bounds.Y + l.Bounds.Height / 2.0;
+        dc.DrawRoundedRectangle(Plate, TagEdge, new Rect(l.Bounds.X, l.Bounds.Y, w, l.Bounds.Height), 3, 3);
+        Draw(dc, text, l.Bounds.X + (w - text.Width) / 2, cy - text.Height / 2);
+    }
 
     // Beside a list row: plate with the orb left and the number right of it; anchored at the
     // left edge, or at the right edge when AlignRight.

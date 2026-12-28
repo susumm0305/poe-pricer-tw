@@ -10,7 +10,7 @@ namespace Poe2Pricer.Ui.ViewModels;
 // hold it ("en", "de") and what stands beside the flag ("EN", "DE").
 public sealed record LanguageChoice(string Code)
 {
-    public string Label => Code.ToUpperInvariant();
+    public string Label => Code == Core.GameLanguage.Chinese ? "繁中" : Code.ToUpperInvariant();
 }
 
 public sealed class MainViewModel : ObservableObject
@@ -61,6 +61,7 @@ public sealed class MainViewModel : ObservableObject
         );
         Waystones = new WaystonesViewModel(settings.Waystones, Report, clock, storeWaystones ?? (w => (Core.Settings.LoadForSave() with { Waystones = w }).Save()));
         Settings.WaystonesSource = Waystones.Current;
+        Tool = new ToolViewModel(settings, Settings, Report);
         Tablets = new TabletsViewModel(settings.Tablets, Report, clock, storeTablets ?? (t => (Core.Settings.LoadForSave() with { Tablets = t }).Save()));
         Settings.TabletsSource = Tablets.Current;
         // "Exit" with a profile not saved in the Waystones or Tablets tab asks first; "Cancel"
@@ -152,6 +153,8 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public SettingsViewModel Settings { get; }
+    // 主頁：地面標價、讀取方式、診斷與資料（ToolViewModel）。
+    public ToolViewModel Tool { get; }
     public RumoursViewModel Rumours { get; }
     public RunesViewModel Runes { get; }
     public WaystonesViewModel Waystones { get; }

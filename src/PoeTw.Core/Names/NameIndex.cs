@@ -38,6 +38,9 @@ public sealed class NameIndex
         TierWord = Word("ItemTierDisplay", chinese ? "階級" : "tier");
     }
 
+    // 遊戲介面字串在這個語言的寫法；沒有這一條時為空字串。
+    public string Word(string id) => Data.Strings.TryGetValue(id, out var s) ? (Chinese ? s.Chinese : s.English) : "";
+
     public IReadOnlyCollection<string> Keys => byKey.Keys;
 
     public NameEntry[] Exact(string key) => byKey.GetValueOrDefault(key, []);

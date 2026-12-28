@@ -39,6 +39,9 @@ public sealed record AutoSwitch(string Label, Func<Settings, bool> Get, Func<Set
     public static readonly AutoSwitch Rumours = new("SwitchRumours", s => s.AutoRumours, (s, on) => s with { AutoRumours = on });
     public static readonly AutoSwitch Remnant = new("SwitchRemnant", s => s.AutoRemnant, (s, on) => s with { AutoRemnant = on });
     public static readonly AutoSwitch Stash = new("SwitchStash", s => s.AutoStash, (s, on) => s with { AutoStash = on });
+    public static readonly AutoSwitch Ground = new("SwitchGround", s => s.GroundPrices, (s, on) => s with { GroundPrices = on });
+    public static readonly AutoSwitch Hover = new("SwitchHover", s => s.HoverPrices, (s, on) => s with { HoverPrices = on });
+    // The checkboxes of the Settings tab; Ground and Hover have theirs on the tab of their own.
     public static readonly AutoSwitch[] All = [Ritual, Rumours, Remnant, Stash];
 }
 
@@ -46,6 +49,10 @@ public sealed record AutoSwitch(string Label, Func<Settings, bool> Get, Func<Set
 public interface IGameWindow
 {
     WindowProfile Profile { get; }
+
+    // The game this window belongs to: those measured on Path of Exile 2 are never looked for in
+    // Path of Exile 1.
+    bool In(GameId game) => game == GameId.Poe2;
 
     // Found and read, without prices; null when the window is not on the frame.
     Task<IOpenWindow?> LookAsync(GameCapture.Frame frame, LookContext context);
@@ -129,27 +136,60 @@ public sealed record Picture(
 // The windows the overlay knows, in the order a look tries them: the only place of that order.
 public sealed class GameWindows(IReadOnlyList<IGameWindow> all)
 {
+    // Told the client's language before each look (the title reader's: which recognizer reads).
+    public Action<string>? Language { get; init; }
+
     public IReadOnlyList<IGameWindow> All { get; } = all;
 
     // The stash window reads the tooltips in the inventory beside it through the tooltip
     // window (StashGameWindow), the same instance: what it put aside as no waystone's is put
     // aside for both.
-    public static GameWindows Standard(Pipeline pipeline, Market.ITradePrices? tradePrices = null, Runes.RuneChain? chain = null)
+    public static GameWindows Standard(Pipeline pipeline, Market.ITradePrices? tradePrices = null, Runes.RuneChain? chain = null, Ground.GroundGameWindow? ground = null)
     {
         var tooltips = new TooltipGameWindow(pipeline, tradePrices);
-        return new([new FavoursGameWindow(pipeline), new StashGameWindow(pipeline, tooltips), new RemnantGameWindow(pipeline, chain ?? new Runes.RuneChain()), new RumourGameWindow(pipeline), tooltips]);
+        IGameWindow[] panels = [new FavoursGameWindow(pipeline), new StashGameWindow(pipeline, tooltips), new RemnantGameWindow(pipeline, chain ?? new Runes.RuneChain()), new RumourGameWindow(pipeline), tooltips];
+        if (ground is null)
+            return new(panels) { Language = l => pipeline.Titles.Client = l };
+        // The ground comes last: with a panel open, the panel is what the player looks at.
+        ground.Panels = panels;
+        return new([.. panels, ground]) { Language = l => pipeline.Titles.Client = l };
     }
 
     // The first wanted window on the frame.
     public async Task<IOpenWindow?> LookAsync(GameCapture.Frame frame, LookContext context, Func<IGameWindow, bool> wanted)
     {
-        foreach (var window in All.Where(wanted))
-            if (await window.LookAsync(frame, context) is { } open)
-                return open;
+        Language?.Invoke(frame.Language);
+        foreach (var window in All.Where(w => w.In(frame.Game)).Where(wanted))
+        {
+            if (failures.GetValueOrDefault(window) >= PausedAfter)
+                continue;
+            try
+            {
+                var open = await window.LookAsync(frame, context);
+                failures[window] = 0;
+                if (open is not null)
+                    return open;
+            }
+            // One feature that no longer fits the game (a patch changed its window) must not take
+            // the others with it: after a few failures in a row it rests until the next start.
+            catch (Exception e) when (window is not Ground.GroundGameWindow || e is not OutOfMemoryException)
+            {
+                int n = failures[window] = failures.GetValueOrDefault(window) + 1;
+                context.Log($"Error: {window.Profile.Name} failed ({n}): {e}");
+                if (n == PausedAfter)
+                    Paused?.Invoke(window.Profile);
+            }
+        }
         return null;
     }
 
-    public bool AnyThere(GameCapture.Frame frame) => All.Any(w => w.IsThere(frame));
+    private const int PausedAfter = 3;
+    private readonly Dictionary<IGameWindow, int> failures = [];
+
+    // A feature failed several times in a row and is paused; the others go on.
+    public event Action<WindowProfile>? Paused;
+
+    public bool AnyThere(GameCapture.Frame frame) => All.Any(w => w.In(frame.Game) && w.IsThere(frame));
 
     public static readonly TimeSpan GlanceEvery = Tuning.Control.GlanceEvery;
     public static readonly TimeSpan FollowEvery = Tuning.Control.FollowEvery;

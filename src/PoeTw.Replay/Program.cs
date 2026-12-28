@@ -21,13 +21,14 @@ int threads = int.Parse(options.GetValueOrDefault("threads", "2")), workers = in
 
 using var detector = new LineDetector(Path.Combine(models, OcrModels.Detector), threads);
 using var recognizer = new TextRecognizer(Path.Combine(models, OcrModels.Recognizer));
-var readers = new Dictionary<GameId, GroundReader>();
-GroundReader Reader(GameId game)
+var readers = new Dictionary<(GameId, bool), GroundReader>();
+GroundReader In(GameId game, bool chinese)
 {
-    if (!readers.TryGetValue(game, out var reader))
-        readers[game] = reader = new GroundReader(detector, recognizer, new LabelMatcher(new NameIndex(NameData.Load(Path.Combine(data, $"names-{game.Code()}.json")), chinese: true)), workers);
+    if (!readers.TryGetValue((game, chinese), out var reader))
+        readers[(game, chinese)] = reader = new GroundReader(detector, recognizer, new LabelMatcher(new NameIndex(NameData.Load(Path.Combine(data, $"names-{game.Code()}.json")), chinese)), workers);
     return reader;
 }
+GroundReader Reader(GameId game) => In(game, chinese: true);
 
 switch (words.FirstOrDefault())
 {
@@ -36,7 +37,7 @@ switch (words.FirstOrDefault())
         bool passed = true;
         foreach (var folder in Directory.GetDirectories(words[1]).Order())
         {
-            var score = Bench.Still(folder, Reader, height, options.ContainsKey("list"));
+            var score = folder.EndsWith("tooltip") ? Bench.Tooltips(folder, Reader, height, options.ContainsKey("list")) : Bench.Still(folder, Reader, height, options.ContainsKey("list"));
             Console.WriteLine($"{Path.GetFileName(folder)}：{score}");
             report[Path.GetFileName(folder)] = score.Json();
             foreach (var miss in Bench.Below(score, dense: Path.GetFileName(folder).EndsWith("dense")))
@@ -48,6 +49,13 @@ switch (words.FirstOrDefault())
         if (options.TryGetValue("json", out var file))
             File.WriteAllText(file, report.ToJsonString(new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
         return passed || !options.ContainsKey("gate") ? 0 : 2;
+    case "session":
+        // 有「改變」或「不再辨識」時回傳 3，讓腳本知道這次修改影響了舊結果。
+        var difference = SessionReplay.Compare(words[1], In, height);
+        return (int)difference["changed"]! + (int)difference["lost"]! == 0 ? 0 : 3;
+    case "adopt":
+        SessionReplay.Adopt(words[1], words[2], words[3]);
+        return 0;
     case "draw":
         // 把偵測到的外框與比對結果畫在圖上：綠＝有對應物品，紅＝沒有。
         using (var image = Cv2.ImRead(words[1]))
@@ -63,6 +71,8 @@ switch (words.FirstOrDefault())
         return 0;
     default:
         Console.WriteLine("poe-tw-replay bench <畫面資料夾> [--list] [--json=結果.json] [--height=544] [--threads=2] [--workers=3] [--gate]");
+        Console.WriteLine("poe-tw-replay session <診斷 ZIP>                      以目前的程式重讀診斷畫面，列出與當時不同的結果");
+        Console.WriteLine("poe-tw-replay adopt <診斷 ZIP> <f0001.jpg> <資料夾>   把一張診斷畫面加入回歸測試");
         Console.WriteLine("poe-tw-replay draw <圖片> <輸出圖片> [--game=poe1|poe2]");
         return 1;
 }

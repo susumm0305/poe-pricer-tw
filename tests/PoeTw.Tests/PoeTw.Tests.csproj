@@ -14,4 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/PoeTw.Core/PoeTw.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../data/tw/names-*.json" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../fixtures/**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

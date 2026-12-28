@@ -205,6 +205,25 @@ public sealed class SettingsViewModel : ObservableObject
     public Func<(bool Valid, Core.Tablets.TabletSettings Settings)>? TabletsSource { get; set; }
     public event Action? ReloadPrices;
 
+    // A setting of the first tab (ToolViewModel): counts and is written at once, whatever stands
+    // unsaved in the fields of this page. False: the file could not be written.
+    public bool Change(Func<Settings, Settings> change, Action<Settings>? write = null)
+    {
+        var next = change(settings);
+        try
+        {
+            (write ?? (_ => change(Core.Settings.LoadForSave()).Save()))(next);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            report(StatusMessage.Error(Texts.Get("SettingsNotSaved", e.Message)));
+            return false;
+        }
+        settings = next;
+        Saved?.Invoke(next);
+        return true;
+    }
+
     public LeagueChoice League
     {
         get => league;
