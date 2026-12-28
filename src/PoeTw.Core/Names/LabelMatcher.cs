@@ -183,6 +183,16 @@ public sealed partial class LabelMatcher
         // 英文名稱不這樣切：隨機的稀有名稱很容易剛好由幾個短名稱拼成。
         if (n is < 4 or > 60 || !ZhText.Chinese(read.Text))
             return null;
+        // 兩個數字隔得比一個中文字還遠，就是兩個標籤：「餘波 x2」緊鄰「2705 金幣」，不是 22705 個。
+        var steps = chars.Zip(chars.Skip(1)).Where(c => c.First.Char > 0x2E80 && c.Second.Char > 0x2E80).Select(c => c.Second.At - c.First.At).Order().ToArray();
+        double em = steps.Length > 0 ? steps[steps.Length / 2] : double.MaxValue;
+        bool Apart(int from, int to)
+        {
+            for (int i = from; i + 1 < to; i++)
+                if (char.IsAsciiDigit(chars[i].Char) && char.IsAsciiDigit(chars[i + 1].Char) && chars[i + 1].At - chars[i].At > em * .95)
+                    return true;
+            return false;
+        }
         // ways[i]：前 i 個字的最少段數、該段數的切法數、最後一段的起點。
         var ways = new (int Parts, int Ways, int From)[n + 1];
         Array.Fill(ways, (int.MaxValue, 0, 0));
@@ -190,7 +200,7 @@ public sealed partial class LabelMatcher
         for (int end = 2; end <= n; end++)
             for (int start = Math.Max(0, end - index.Longest - 8); start <= end - 2; start++)
             {
-                if (ways[start].Ways == 0 || Piece(chars.AsSpan(start, end - start)) is null)
+                if (ways[start].Ways == 0 || Apart(start, end) || Piece(chars.AsSpan(start, end - start)) is null)
                     continue;
                 int parts = ways[start].Parts + 1;
                 if (parts < ways[end].Parts)
