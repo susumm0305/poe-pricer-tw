@@ -7,8 +7,8 @@ namespace PoeTw.Core.Ground;
 // 底板邊緣（或框線）在整個標籤高度都有顏色變化，文字筆畫則碰不到上下留白。
 public static class PlateFinder
 {
-    // Closed：至少一側緊接著底板邊界。
-    public readonly record struct Plate(Rect Box, bool Closed);
+    // Closed：至少一側緊接著底板邊界。Before／After：第一筆之前、最後一筆之後到底板盡頭的留白（以字高計）。
+    public readonly record struct Plate(Rect Box, bool Closed, double Before = 0, double After = 0);
 
     private const double RowsNeeded = .8; // 至少這麼多列在同一個 x 有變化才算邊界
     private const double Margin = .1; // 而且最上與最下這一部分也要有：文字筆畫碰不到留白
@@ -107,14 +107,17 @@ public static class PlateFinder
         // 連續的筆畫群：被底板邊界或夠寬的空白分開。真正的邊界至少有一側是底板的留白；
         // 兩側筆畫都貼得很近的「邊界」其實是長直筆畫（階、符），切下去會變成另一個名稱。
         var clusters = new List<(int From, int To)>();
-        int start = -1, last = -1, edgeFrom = -1, edgeTo = -1;
-        for (int x = 0; x <= width; x++)
+        var grounds = Grounds(bgr, band, line, em);
+        foreach (var (left, right) in grounds)
         {
-            if (x < width && edge[x])
+        int start = -1, last = -1, edgeFrom = -1, edgeTo = -1;
+        for (int x = left; x <= right; x++)
+        {
+            if (x < right && edge[x])
                 (edgeFrom, edgeTo) = (edgeFrom < 0 ? x : edgeFrom, x);
-            else if (x == width || spread[x] > limit)
+            else if (x == right || spread[x] > limit)
             {
-                if (start >= 0 && (x == width || x - last > em * LabelGap || edgeFrom >= 0 && Math.Max(edgeFrom - last, x - edgeTo) > em * .25))
+                if (start >= 0 && (x == right || x - last > em * LabelGap || edgeFrom >= 0 && Math.Max(edgeFrom - last, x - edgeTo) > em * .25))
                 {
                     clusters.Add((start, last + 1));
                     start = -1;
@@ -125,6 +128,7 @@ public static class PlateFinder
                 edgeFrom = edgeTo = -1;
             }
         }
+        }
         var found = new List<Plate>();
         foreach (var (inkFrom, inkTo) in clusters)
         {
@@ -134,11 +138,13 @@ public static class PlateFinder
                     covered++;
             if (covered < em * .5 || inkTo - inkFrom < em * 1.1)
                 continue;
-            if (heights < 32 && (inkFrom < em * .5 && from > 0 || width - inkTo < em * .5 && to < bgr.Width))
+            if (heights < 32 && grounds.Any(g => g.From == 0 && from > 0 && inkFrom < g.To && inkTo > g.From || g.To == width && to < bgr.Width && inkFrom < g.To && inkTo > g.From))
                 return Cut(bgr, line, heights * 2);
+            var ground = grounds.First(g => inkFrom >= g.From && inkTo <= g.To);
             // 左右各留一點底板；附近有底板邊界就到邊界為止，碰到別的筆畫就停。
-            int left = Side(inkFrom, -1), right = Side(inkTo - 1, 1) + 1;
-            found.Add(new(new Rect(from + left, top, right - left, bottom - top), left > 0 && edge[left - 1] || right < width && edge[right]));
+            int left = Math.Max(ground.From, Side(inkFrom, -1)), right = Math.Min(ground.To, Side(inkTo - 1, 1) + 1);
+            found.Add(new(new Rect(from + left, top, right - left, bottom - top), left > 0 && edge[left - 1] || right < width && edge[right] || left == ground.From || right == ground.To,
+                (inkFrom - ground.From) / em, (ground.To - inkTo) / em));
         }
         return found;
 
@@ -155,6 +161,65 @@ public static class PlateFinder
             }
             return ink + step * Math.Min(free, pad);
         }
+    }
+
+    // 底板的左右範圍（相對於 band.X）。底板最上與最下的幾列沒有筆畫，顏色從頭到尾一致；一離開底板就變成
+    // 地面的顏色。從每個文字框往兩側走，連續幾行不一樣就是底板的盡頭，所以和地面有沒有紋理無關。
+    private static unsafe List<(int From, int To)> Grounds(Mat bgr, Rect band, List<Rect> line, double em)
+    {
+        int width = band.Width, rows = Math.Max(2, (int)Math.Round(band.Height * .09)), patience = Math.Max(3, (int)(em * .15));
+        var above = new Vec3f[width];
+        var below = new Vec3f[width];
+        for (int y = 0; y < rows; y++)
+        {
+            byte* top = (byte*)bgr.Ptr(band.Y + y) + band.X * 3, bottom = (byte*)bgr.Ptr(band.Bottom - 1 - y) + band.X * 3;
+            for (int x = 0; x < width; x++)
+            {
+                above[x] += new Vec3f(top[x * 3], top[x * 3 + 1], top[x * 3 + 2]) * (1f / rows);
+                below[x] += new Vec3f(bottom[x * 3], bottom[x * 3 + 1], bottom[x * 3 + 2]) * (1f / rows);
+            }
+        }
+        var found = new List<(int From, int To)>();
+        foreach (var box in line)
+        {
+            // 偵測框左右常比底板寬一點，參考顏色只取中段。
+            int inset = Math.Min((int)(em * .6), box.Width / 4), a = Math.Clamp(box.X - band.X + inset, 0, width - 1), b = Math.Clamp(box.Right - band.X - inset, a + 1, width);
+            var (up, upSpread) = Usual(above, a, b);
+            var (down, downSpread) = Usual(below, a, b);
+            // 上緣或下緣有一邊還是底板就算：緊貼著的上下標籤會蓋到其中一邊。
+            bool Same(int x) => Apart(above[x], up) <= Math.Clamp(upSpread * 3, 20, 50) || Apart(below[x], down) <= Math.Clamp(downSpread * 3, 20, 50);
+            int Walk(int x, int step, int end)
+            {
+                int kept = x;
+                for (int other = 0; x != end; x += step)
+                    if (Same(x))
+                        (kept, other) = (x, 0);
+                    else if (++other >= patience)
+                        return kept;
+                return kept;
+            }
+            found.Add((Walk(a, -1, -1), Walk(b - 1, 1, width) + 1));
+        }
+        // 同一塊底板上的幾個文字框（名稱中間有空格）合在一起；相鄰的兩塊底板各自分開。
+        found.Sort();
+        for (int i = found.Count - 1; i > 0; i--)
+            if (found[i].From < found[i - 1].To - 2)
+            {
+                found[i - 1] = (found[i - 1].From, Math.Max(found[i - 1].To, found[i].To));
+                found.RemoveAt(i);
+            }
+        return found;
+    }
+
+    private static float Apart(Vec3f a, Vec3f b) => Math.Max(Math.Abs(a.Item0 - b.Item0), Math.Max(Math.Abs(a.Item1 - b.Item1), Math.Abs(a.Item2 - b.Item2)));
+
+    // 中位數顏色，與各行離它多遠的中位數。
+    private static (Vec3f Colour, float Spread) Usual(Vec3f[] row, int from, int to)
+    {
+        float Middle(IEnumerable<float> v) => v.Order().ElementAt((to - from) / 2);
+        var part = row[from..to];
+        var colour = new Vec3f(Middle(part.Select(p => p.Item0)), Middle(part.Select(p => p.Item1)), Middle(part.Select(p => p.Item2)));
+        return (colour, Middle(part.Select(p => Apart(p, colour))));
     }
 
     // 邊界的這一側緊接著一段沒有筆畫的留白（底板的內距或底板外的地面）。

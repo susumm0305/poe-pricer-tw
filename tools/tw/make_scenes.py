@@ -50,6 +50,34 @@ def ground(rng):
     return Image.fromarray(a.clip(0, 255).astype("uint8"))
 
 
+def rough(rng):
+    """石塊與裂縫：真實遊戲地面有清楚的明暗邊緣，不像 ground 那樣平滑。"""
+    canvas = ground(rng)
+    d = ImageDraw.Draw(canvas)
+    for _ in range(9000):
+        x, y, r = rng.randrange(W), rng.randrange(H), rng.randrange(3, 34)
+        k, tint = rng.randrange(18, 125), rng.randrange(-8, 14)
+        points = [(x + r * rng.uniform(.5, 1.3) * np.cos(a), y + r * .7 * rng.uniform(.5, 1.3) * np.sin(a)) for a in np.linspace(0, 6.28, rng.randrange(5, 9), endpoint=False)]
+        d.polygon(points, fill=(k + tint, k, max(0, k - tint - 6)), outline=(k // 3, k // 3, k // 3) if rng.random() < .5 else None)
+    return canvas
+
+
+def loot(rng, items, gear, fonts):
+    """過濾器標出的高價物品：字很大、有底色，散落在粗糙的地面上。"""
+    canvas, truth = rough(rng), []
+    for _ in range(16):
+        px = rng.choice([28, 32, 36, 40, 45, 50, 56, 64])
+        text, en, n = pick(rng, items, gear)
+        w, h = int(fonts[px].getlength(text) + px * .9), int(px * 1.4)
+        for _ in range(80):
+            x, y = rng.randrange(0, max(1, W - w)), rng.randrange(0, H - h)
+            if w < W and all(x + w + 30 < t["x"] or t["x"] + t["w"] + 30 < x or y + h + 12 < t["y"] or t["y"] + t["h"] + 12 < y for t in truth):
+                plate(canvas, x, y, text, px, fonts[px], rng.choice([s for s in STYLES if s[2] >= 200]))
+                truth.append(dict(text=text, english=en, count=n, x=x, y=y, w=w, h=h, px=px))
+                break
+    return canvas, truth
+
+
 def plate(canvas, x, y, text, px, font, style):
     fg, bg, alpha, border = style
     w, h = int(font.getlength(text) + px * .9), int(px * 1.4)
@@ -204,17 +232,20 @@ def main():
     p.add_argument("--seed", type=int, default=1)
     a = p.parse_args()
     priced = json.loads(a.priced.read_text(encoding="utf-8"))
-    fonts = {px: ImageFont.truetype(a.font, px) for px in (18, 20, 22, 24, 28, 32, 36)}
+    fonts = {px: ImageFont.truetype(a.font, px) for px in (18, 20, 22, 24, 28, 32, 36, 40, 45, 50, 56, 64)}
     for game in ("poe1", "poe2"):
         items, gear = names(a.data / f"names-{game}.json", set(priced[game]))
         foreign = english(a.data / f"names-{game}.json", set(priced[game]))
-        for kind in ("sparse", "dense", "panel", "english"):
+        for kind in ("sparse", "dense", "panel", "english", "loot"):
             folder = a.out / f"{game}-{kind}"
             folder.mkdir(parents=True, exist_ok=True)
             # 面板蓋掉三成多的標籤，畫面加倍，樣本數才與其他場景相當。
-            for i in range(a.count * 2 if kind == "panel" else a.count):
+            for i in range(a.count * 2 if kind in ("panel", "loot") else a.count):
                 rng = random.Random(f"{a.seed}/{game}/{kind}/{i}")
-                image, truth = scene(rng, *(foreign if kind == "english" else (items, gear)), fonts, kind != "sparse")
+                if kind == "loot":
+                    image, truth = loot(rng, *(foreign if i % 2 else (items, gear)), fonts)
+                else:
+                    image, truth = scene(rng, *(foreign if kind == "english" else (items, gear)), fonts, kind != "sparse")
                 if kind == "panel":
                     image, truth = panel(rng, image, truth)
                 image.save(folder / f"{i:02}.png", compress_level=1)

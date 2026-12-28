@@ -30,28 +30,38 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
     public GroundScan Read(Mat bgr, int detectHeight = 544, int most = 120)
     {
         var clock = Stopwatch.StartNew();
-        var boxes = Detect(bgr, detectHeight).Take(most).ToArray();
+        var plates = Plates(bgr, detectHeight).Take(most).ToArray();
         double detect = clock.Elapsed.TotalMilliseconds;
-        var lines = ReadLines(bgr, boxes);
-        return new(WithBases(Whole(lines)), detect, clock.Elapsed.TotalMilliseconds - detect, boxes.Length) { Lines = WithBases([.. lines]) };
+        var lines = ReadLines(bgr, plates);
+        return new(WithBases(Whole(lines)), detect, clock.Elapsed.TotalMilliseconds - detect, plates.Length) { Lines = WithBases([.. lines]) };
     }
 
     // 標籤的外框，靠近畫面中央的在前。物品名稱至少兩個字：太短的框（堆疊數字、按鍵圖示）不必辨識。
-    public List<Rect> Detect(Mat bgr, int detectHeight)
+    public List<Rect> Detect(Mat bgr, int detectHeight) => [.. Plates(bgr, detectHeight).Select(p => p.Box)];
+
+    private IEnumerable<PlateFinder.Plate> Plates(Mat bgr, int detectHeight)
     {
         int x = bgr.Width / 2, y = bgr.Height / 2;
-        return PlateFinder.Find(bgr, detector.Detect(bgr, detectHeight).Where(b => b.Height is >= 10 and <= 90).ToArray())
-            .Select(p => p.Box)
-            .Where(b => b.Width >= b.Height * 1.4)
-            .OrderBy(b => Math.Abs(b.X + b.Width / 2 - x) + Math.Abs(b.Y + b.Height / 2 - y))
-            .ToList();
+        return PlateFinder.Find(bgr, detector.Detect(bgr, detectHeight).Where(b => b.Height is >= 10 and <= 140).ToArray())
+            .Where(p => p.Box.Width >= p.Box.Height * 1.4)
+            .OrderBy(p => Math.Abs(p.Box.X + p.Box.Width / 2 - x) + Math.Abs(p.Box.Y + p.Box.Height / 2 - y));
     }
 
-    private List<GroundText> ReadLines(Mat bgr, IReadOnlyList<Rect> boxes)
+    private List<GroundText> ReadLines(Mat bgr, IReadOnlyList<PlateFinder.Plate> plates)
     {
-        var found = new GroundText[boxes.Count][];
-        Parallel.For(0, boxes.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = Levelled(bgr, ReadLine(bgr, boxes[i])));
+        var found = new GroundText[plates.Count][];
+        Parallel.For(0, plates.Count, new ParallelOptions { MaxDegreeOfParallelism = workers }, i => found[i] = Levelled(bgr, Known(ReadLine(bgr, plates[i].Box), plates[i])));
         return found.SelectMany(f => f).ToList();
+    }
+
+    // 底板的盡頭離文字有多遠：半透明的底板透出地面的紋理時，逐行看顏色量不到留白，但底板本身還在。
+    private static GroundText[] Known(GroundText[] texts, PlateFinder.Plate plate)
+    {
+        if (texts.Length > 0 && texts[0].Before is { } before)
+            texts[0] = texts[0] with { Before = Math.Max(before, plate.Before) };
+        if (texts.Length > 0 && texts[^1].After is { } after)
+            texts[^1] = texts[^1] with { After = Math.Max(after, plate.After) };
+        return texts;
     }
 
     // 「Uncut Skill Gem (Level 4)」的括號是貫穿整行的直筆，會被當成底板邊界而切開。
@@ -182,6 +192,9 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
 
     // 這個物品的外框。暗字暗底的標籤，底板外的雜亂地面會被當成筆畫而使外框多出好幾個字寬，
     // 價格就會貼到別處：名稱已經讀出來了，用字的位置把多出的部分收回來。
+    // 容許外框比文字該有的留白多出多少（以字高計）。
+    private const double Loose = .25;
+
     private static Rect Around(Rect box, LineRead read, LabelMatch match)
     {
         double em = box.Height / 1.4, from = match.From * box.Width, to = match.To * box.Width;
@@ -193,9 +206,9 @@ public sealed class GroundReader(LineDetector detector, TextRecognizer recognize
                 chars.RemoveAt(0);
             while (chars.Count > 2 && chars[^1] - chars[^2] > em * 1.6)
                 chars.RemoveAt(chars.Count - 1);
-            if (chars[0] - em * .92 - from > em * .8)
+            if (chars[0] - em * .92 - from > em * Loose)
                 from = chars[0] - em * .92;
-            if (to - chars[^1] - em * .92 > em * .8)
+            if (to - chars[^1] - em * .92 > em * Loose)
                 to = chars[^1] + em * .92;
         }
         return new(box.X + (int)from, box.Y, Math.Max(1, (int)(to - from)), box.Height);
