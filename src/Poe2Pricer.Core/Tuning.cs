@@ -623,6 +623,13 @@ public static class Tuning
         public const double AcceptScore = .50;
         public const double AcceptLead = .20;
 
+        // A very good fit needs less of a lead: two bloodvials differ in their stoppers only
+        // (.76 with a lead of .15, .80 with .19). Measured on 69 named slots of two pictures with
+        // the right art taken away: what then came first led by at most .11 from a score of .50
+        // on, and by nothing from .70 on.
+        public const double SureScore = .75;
+        public const double SureLead = .14;
+
         // Art sizes as share of the slot (best of them), ±Shift px; Size is the main size.
         // Score = correlation − ColourWeight × mean colour difference. Chosen.
         public static readonly double[] Sizes = [.84, .9, .96];
