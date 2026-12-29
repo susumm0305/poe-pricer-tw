@@ -6,9 +6,12 @@ namespace PoeTw.Core.Desecration;
 // Rows：每一行文字對應的詞綴行與採用的寫法，與選項中命中的行同序。
 public sealed record RevealCandidate(int[] Tiers, ModPool Pool, string[] Gods, (ModPart Part, ModForm Form)[] Rows, bool Fuzzy, List<string> Ids);
 
-// 一個選項。Partial：有對不上的行；NumberMissing：有一行漏了數字。
-public sealed record RevealGroup(ModRow[] Rows, RevealCandidate[] Candidates, bool Partial, bool NumberMissing)
+// 一個選項。Partial：有對不上的行；NumberMissing：有一行漏了數字；
+// Shifted：不在面板固定的位置上，表示有一整行沒讀到（剩下的字可能剛好是另一條詞綴）；
+// Unsure：同一行讀兩次的數字不同（例如 261 讀成 26），不知道哪一次才對。
+public sealed record RevealGroup(ModRow[] Rows, RevealCandidate[] Candidates, bool Partial, bool NumberMissing, bool Shifted = false, bool Unsure = false)
 {
+    public double Centre => (Rows[0].Top(Rows[0].LineHeight) + Rows[^1].End(Rows[^1].LineHeight)) / 2;
     public (double X, double Y, double Right, double Bottom) Box => TextRow.Union(Rows);
 }
 
@@ -48,7 +51,8 @@ public static class RevealMatcher
         // 對不上的行貼到最近的選項，顯示原文並標成不完整。
         double height = PanelShape.LineHeight(panel.Where(s => !s.Bridge).SelectMany(s => s.Rows));
         var inside = panel.SelectMany(s => s.Rows).ToHashSet(ReferenceEqualityComparer.Instance);
-        foreach (var row in free.Where(l => !inside.Contains(l)))
+        // 標題與按鈕不是選項的文字（上游沒有排除；字高估得偏大時按鈕會被貼到第三個選項）。
+        foreach (var row in free.Where(l => !inside.Contains(l) && !PanelShape.IsFixed(l.Text, index.Chinese)))
         {
             Segment? nearest = null;
             double closest = double.PositiveInfinity;

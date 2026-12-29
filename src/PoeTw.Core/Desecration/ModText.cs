@@ -44,6 +44,11 @@ public static partial class ModText
             to[i] = from[i] is >= '！' and <= '～' ? (char)(from[i] - 0xFEE0) : from[i];
     });
 
+    // 辨識偶爾輸出簡體字形。ZhText 的對照表依物品名稱用字挑選，這裡補上詞綴用字；
+    // 兩邊經過同一套處理，所以「后」同時是另一個字也沒有關係。
+    private const string AlsoSimplified = "復复撿捡檻槛發发跡迹顆颗後后禦御範范迴回鬥斗";
+    private static char Fold(char c) => AlsoSimplified.IndexOf(c) is var i && i % 2 == 1 ? ZhText.Fold(AlsoSimplified[i - 1]) : ZhText.Fold(c);
+
     private static bool Numeric(char c) => c is >= '0' and <= '9' or '%' or '.';
     private static bool Letter(char c) => char.IsAsciiLetter(c);
     private static char At(string s, int i) => i >= 0 && i < s.Length ? s[i] : '\0';
@@ -58,9 +63,10 @@ public static partial class ModText
             char c = t[i];
             if (c is 'O' or 'o' or 'I' or 'l' or '|' && (Numeric(At(t, i - 1)) || Numeric(At(t, i + 1))))
                 c = c is 'O' or 'o' ? '0' : '1';
-            b.Append(fold ? ZhText.Fold(c) : c);
+            b.Append(fold ? Fold(c) : c);
         }
-        return Middle().Replace(b.ToString(), ".");
+        // 小字的「暈」常被讀成「量」；沒有詞綴寫作「量眩」，還原不會有歧義。
+        return Middle().Replace(b.ToString(), ".").Replace("量眩", "暈眩");
     }
 
     private static string English(string text)

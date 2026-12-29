@@ -160,17 +160,21 @@ public static partial class PanelShape
         });
     }
 
+    public static bool IsTitle(string text, bool chinese) => ModText.Normalize(text, chinese, fold: false).Contains(chinese ? "魂之井" : "wellofsoul");
+    public static bool IsConfirm(string text, bool chinese) => ModText.Normalize(text, chinese, fold: false) == (chinese ? "確認" : "confirm");
+    public static bool IsFixed(string text, bool chinese) => IsTitle(text, chinese) || IsConfirm(text, chinese);
+
     // 面板固定的字：下方的「確認」與上方的「靈魂之井」，各一分。
     public static int Anchors(IReadOnlyList<ModRow> hits, IEnumerable<TextRow> others, bool chinese)
     {
         if (hits.Count == 0)
             return 0;
-        var (confirm, title, far) = chinese ? ("確認", "魂之井", 20) : ("confirm", "wellofsoul", 24);
+        int far = chinese ? 20 : 24;
         double height = LineHeight(hits);
         var box = TextRow.Union(hits);
         double centre = (box.X + box.Right) / 2;
-        var near = others.Where(u => Math.Abs(u.CentreX - centre) <= Align * height).Select(u => (u.CentreY, Text: ModText.Normalize(u.Text, chinese, fold: false))).ToArray();
-        return (near.Any(u => u.Text == confirm && u.CentreY > box.Bottom && u.CentreY - box.Bottom <= PanelGap * height) ? 1 : 0)
-            + (near.Any(u => u.Text.Contains(title) && u.CentreY < box.Y && box.Y - u.CentreY <= far * height) ? 1 : 0);
+        var near = others.Where(u => Math.Abs(u.CentreX - centre) <= Align * height).ToArray();
+        return (near.Any(u => IsConfirm(u.Text, chinese) && u.CentreY > box.Bottom && u.CentreY - box.Bottom <= PanelGap * height) ? 1 : 0)
+            + (near.Any(u => IsTitle(u.Text, chinese) && u.CentreY < box.Y && box.Y - u.CentreY <= far * height) ? 1 : 0);
     }
 }

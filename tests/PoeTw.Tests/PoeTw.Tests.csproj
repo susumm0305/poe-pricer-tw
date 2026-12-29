@@ -15,7 +15,8 @@
     <ProjectReference Include="../../src/PoeTw.Core/PoeTw.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="../../data/tw/names-*.json" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../data/tw/names-*.json;../../data/tw/desecration-poe2.json" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../src/PoeTw.Replay/ModCheck.cs" Link="ModCheck.cs" />
     <Content Include="../fixtures/**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

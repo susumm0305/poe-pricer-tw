@@ -107,6 +107,9 @@ jobs:
           echo "dce08bd4fd91aa8aa76ed8fea4b694c2dfb8550f67871e326843212ddbeb88b4  /tmp/noto.otf" | sha256sum -c
           pip install --quiet --break-system-packages pillow==13.0.0 numpy==2.5.3
           python3 tools/tw/make_scenes.py --data data/tw --priced tests/fixtures/priced-names.json --font /tmp/noto.otf --out /tmp/scenes --count 10 --seed ${{ github.run_number }}
+          python3 tools/tw/make_wells.py --data data/tw --font /tmp/noto.otf --out /tmp/scenes --count 40 --seed ${{ github.run_number }}
+      - name: Data checks
+        run: node --test tools/tw/check_mods.test.mjs
       - name: Bench
         run: dotnet run --project src/PoeTw.Replay -c Release -- bench /tmp/scenes --list --gate --json=/tmp/bench.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

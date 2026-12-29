@@ -1217,4 +1217,10 @@ Path of Exile 官方開發者文件（pathofexile.com/developer/docs）規定：
   <data name="ToolMods" xml:space="preserve">
     <value>褻瀆詞綴 {0}</value>
   </data>
+  <data name="RevealLineLost" xml:space="preserve">
+    <value>可能漏讀一行</value>
+  </data>
+  <data name="RevealNumberUnsure" xml:space="preserve">
+    <value>數字讀不清楚</value>
+  </data>
 </root>

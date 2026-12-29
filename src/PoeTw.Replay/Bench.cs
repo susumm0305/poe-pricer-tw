@@ -113,7 +113,7 @@ public static class Bench
             node["labels"]!.AsArray().Select(l => new Truth((string)l!["text"]!, (string?)l["english"], (int)l["count"]!, new Rect((int)l["x"]!, (int)l["y"]!, (int)l["w"]!, (int)l["h"]!), (int)l["px"]!)).ToArray());
     }
 
-    public static Score Still(string folder, Func<GameId, GroundReader> readers, int height, bool list)
+    public static Score Still(string folder, Func<GameId, GroundReader> readers, int height, bool list, Action<Mat, GroundScan>? seen = null)
     {
         var market = Path.Combine(folder, "market.txt");
         var score = new Score { Market = File.Exists(market) ? File.ReadLines(market).ToHashSet(StringComparer.OrdinalIgnoreCase) : [] };
@@ -123,6 +123,7 @@ public static class Bench
             using var image = Cv2.ImRead(file);
             var scan = readers(game).Read(image, height);
             score.Milliseconds.Add(scan.DetectMilliseconds + scan.ReadMilliseconds);
+            seen?.Invoke(image, scan);
             score.Add(truth, scan.Texts.Where(t => t.Item is not null && Priceable(t)).Select(t => (t.Box, t.Item!.Name.English, t.Item.Count, t.Text)).ToArray(), scan.Texts);
         }
         if (list)
@@ -132,7 +133,7 @@ public static class Bench
     }
 
     // 滑鼠指向物品的說明視窗：名稱、堆疊數、等級、品質、汙染全部正確才算對。
-    public static Score Tooltips(string folder, Func<GameId, GroundReader> readers, int height, bool list)
+    public static Score Tooltips(string folder, Func<GameId, GroundReader> readers, int height, bool list, Action<Mat, GroundScan>? seen = null)
     {
         var score = new Score();
         foreach (var file in Directory.GetFiles(folder, "*.png").Order())
@@ -143,6 +144,7 @@ public static class Bench
             using var image = Cv2.ImRead(file);
             var scan = reader.Read(image, height);
             score.Milliseconds.Add(scan.DetectMilliseconds + scan.ReadMilliseconds);
+            seen?.Invoke(image, scan);
             var found = ItemTooltip.Find(scan.Lines, reader.Matcher.Index, new Point((int)t["pointer"]![0]!, (int)t["pointer"]![1]!));
             score.Labels++;
             score.Priced++;

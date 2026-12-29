@@ -4,3 +4,5 @@ CHANGELOG.md merge=ours
 .github/workflows/release.yml merge=ours
 data/guide/README.html merge=ours
 *.sh text eol=lf
+# 資料檔的雜湊值以 LF 計算，Windows 上取出時不可轉換
+data/tw/*.json text eol=lf

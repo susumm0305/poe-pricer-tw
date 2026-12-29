@@ -9,6 +9,7 @@ public sealed record RevealTag(string Text, Rect Line, int? Tier);
 // 面板的結果 → 標示文字。階級都是由文字與數值推定的，不是遊戲提供的：
 //   T4｜21–26%（目前 25）｜一般            只剩一個可能
 //   T3／T4（推定）｜…                      有幾個可能，或文字是模糊比對出來的
+//   T4／T5／T6｜有 3 種可能的詞綴（推定）
 //   階級未確認｜數字沒有讀到                無法驗證
 // say：介面文字（鍵 → 目前語言的文字）。
 public sealed class RevealText(Func<string, object[], string> say)
@@ -25,12 +26,19 @@ public sealed class RevealText(Func<string, object[], string> say)
             string? why = problem is not null ? Say("RevealNoData")
                 : g.NumberMissing ? Say("RevealNumberMissing")
                 : g.Partial ? Say("RevealLineUnread")
+                : g.Shifted ? Say("RevealLineLost")
+                : g.Unsure ? Say("RevealNumberUnsure")
                 : g.Candidates.Length == 0 ? Say("RevealOutOfRange")
-                : g.Candidates.Length > 2 ? Say("RevealTooMany", g.Candidates.Length)
                 : null;
             if (why is not null)
             {
                 tags.Add(new($"{Say("RevealUnconfirmed")}{Bar}{why}", At(g.Rows[0]), 0));
+                continue;
+            }
+            // 可能太多（例如單手與雙手武器的範圍重疊）：只列階級，不列每一種的範圍。
+            if (g.Candidates.Length > 2)
+            {
+                tags.Add(new($"{Tiers([.. g.Candidates.SelectMany(c => c.Tiers).Distinct().Order()])}{Bar}{Say("RevealTooMany", g.Candidates.Length)}{Say("RevealGuess")}", At(g.Rows[0]), null));
                 continue;
             }
             // 兩種可能：各自列出；詞綴池與範圍都相同的已經合併成一個候選。

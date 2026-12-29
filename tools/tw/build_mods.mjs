@@ -285,7 +285,7 @@ if (process.argv[1] === import.meta.filename) {
   const body = JSON.stringify(data) + '\n';
   writeFileSync(path.join(values.out, 'desecration-poe2.json'), body);
   const by = Object.groupBy(data.entries, e => e.pool);
-  console.log(`褻瀆詞綴 ${data.patch}：${data.entries.length} 條（${Object.entries(by).map(([k, v]) => `${k} ${v.length}`).join('、')}），底材 ${Object.keys(data.bases).length}（${data.profiles.length} 類），${body.length} 位元組`);
+  console.log(`褻瀆詞綴 ${data.patch}：${data.entries.length} 條（${Object.entries(by).map(([k, v]) => `${k} ${v.length}`).join('、')}），底材 ${Object.keys(data.bases).length}（${data.profiles.length} 類），${Buffer.byteLength(body)} 位元組`);
   console.log(`沒有譯文 ${data.diagnostics.untranslated.length}；沒有顯示文字 ${data.diagnostics.hidden.length}；待查 ${data.diagnostics.problems.length}`);
   for (const p of data.diagnostics.problems.slice(0, 20)) console.log(`  ${p}`);
 }

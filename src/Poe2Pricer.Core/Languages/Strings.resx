@@ -1215,4 +1215,10 @@ The tier is worked out from the text and the value; the game does not state it. 
   <data name="ToolMods" xml:space="preserve">
     <value>Desecration modifiers {0}</value>
   </data>
+  <data name="RevealLineLost" xml:space="preserve">
+    <value>a line may have been missed</value>
+  </data>
+  <data name="RevealNumberUnsure" xml:space="preserve">
+    <value>the numbers could not be read reliably</value>
+  </data>
 </root>
