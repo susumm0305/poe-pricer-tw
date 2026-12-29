@@ -1226,4 +1226,7 @@ Path of Exile 官方開發者文件（pathofexile.com/developer/docs）規定：
   <data name="RevealUnique" xml:space="preserve">
     <value>傳奇專屬</value>
   </data>
+  <data name="RevealOtherworldly" xml:space="preserve">
+    <value>異界</value>
+  </data>
 </root>

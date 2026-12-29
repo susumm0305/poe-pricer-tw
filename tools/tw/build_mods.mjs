@@ -12,8 +12,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-export const FORMAT = 2;
-const GENERATOR = 2;
+export const FORMAT = 3;
+const GENERATOR = 3;
 
 const CHINESE = 'Traditional Chinese';
 // ModDomains：1 裝備、11 珠寶、28 褻瀆。
@@ -38,6 +38,8 @@ const WITHOUT_WEIGHTS = {
 };
 // 傳奇物品專屬的褻瀆詞綴（庫勒馬克、監視者、井之心、永恆珠寶）：權重鍵是傳奇自己的標籤，不在任何底材上。
 // 同一種傳奇的前綴、後綴與編號合成一類。只有一個等級，沒有階級可言。
+// 「褻瀆一件稀有項鍊、戒指或腰帶，有機率獲得異界詞綴」：底材不變，那次褻瀆多一個標籤。
+const OTHERWORLDLY = 'breach_desecration', JEWELLERY = ['amulet', 'ring', 'belt'];
 const uniqueKind = tag => tag.replace(/(_special)?_(prefix|suffix)$|_\d+$/, '');
 const UNUSED = /\[?(DNT|DO NOT USE|UNUSED|WIP)\b|^\s*$|^\.\.\.$/i;
 const HAN = /\p{Script=Han}/u;
@@ -194,7 +196,7 @@ export function build({ patch, work }) {
     tables: [
       { name: 'Mods', columns: ['Id', 'ModType', 'Level', ...SLOTS.flatMap(n => [`Stat${n}`, `Stat${n}Value`]), 'Domain', 'GenerationType', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'ImplicitTags', 'Tags'] },
       { name: 'ModType', columns: ['Name'] }, { name: 'Tags', columns: ['Id'] }, { name: 'Stats', columns: ['Id'] }, { name: 'ItemClasses', columns: ['Id'] },
-      { name: 'BaseItemTypes', columns: ['Id', 'Name', 'ItemClass', 'InheritsFrom', 'Tags', 'ModDomain', 'Implicit_Mods'] },
+      { name: 'BaseItemTypes', columns: ['Id', 'Name', 'Height', 'ItemClass', 'InheritsFrom', 'Tags', 'ModDomain', 'Implicit_Mods'] },
     ],
   });
   const table = name => JSON.parse(readFileSync(path.join(folder, 'tables', 'English', `${name}.json`), 'utf8'));
@@ -221,6 +223,7 @@ export function build({ patch, work }) {
     let pool = null, gods = [];
     if (special) pool = w.some(([t, v]) => v > 0 && t !== 'map') ? 'desecration_unique' : null;
     else if (m.Domain === DOMAIN.item || m.Domain === DOMAIN.jewel) pool = 'normal';
+    else if (m.Domain === DOMAIN.desecrated && w.some(([t, v]) => t === OTHERWORLDLY && v > 0)) pool = 'desecration_otherworldly';
     else if (m.Domain === DOMAIN.desecrated && m.Id.startsWith('AbyssMod')) {
       gods = godsOf(m, w);
       pool = gods.length > 0 ? 'desecration_exclusive' : m.Id.startsWith('AbyssModJewel') || m.Id.startsWith('AbyssModRadiusJewel') ? 'desecration_exclusive_jewel' : null;
@@ -239,13 +242,14 @@ export function build({ patch, work }) {
     // 固有詞綴可以再附加標籤，例如「可以骰出戒指詞綴」的胸甲。
     const all = new Set([...inherited.get(b.InheritsFrom), ...b.Tags.map(t => tags[t]), ...b.Implicit_Mods.flatMap(i => mods[i].Tags.map(t => tags[t]))]);
     const category = CATEGORIES[classes[b.ItemClass]], own = [...all].filter(t => relevant.has(t)).sort(), key = `${category}|${own.join(',')}`;
-    if (!kinds.has(key)) kinds.set(key, { category, domain: b.ModDomain, tags: own });
+    if (!kinds.has(key)) kinds.set(key, { category, domain: b.ModDomain, tags: own, heights: [] });
+    if (!kinds.get(key).heights.includes(b.Height)) kinds.get(key).heights.push(b.Height);
     baseKind[b.Name] ??= key;
   }
   for (const [t, v] of candidates.filter(c => c.pool === 'desecration_unique').flatMap(c => c.w)) {
     if (!(v > 0)) continue;
     const key = `unique|${uniqueKind(t)}`;
-    if (!kinds.has(key)) kinds.set(key, { category: 'unique', domain: DOMAIN.desecrated, tags: [] });
+    if (!kinds.has(key)) kinds.set(key, { category: 'unique', domain: DOMAIN.desecrated, tags: [], heights: [] });
     if (!kinds.get(key).tags.includes(t)) kinds.get(key).tags = [...kinds.get(key).tags, t].sort();
   }
   const profiles = [...kinds.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, k]) => ({ key, ...k }));
@@ -257,6 +261,7 @@ export function build({ patch, work }) {
       // 褻瀆詞綴的權重表同時包含裝備與珠寶；一般詞綴只在自己的網域。
       if (pool === 'normal' && p.domain !== m.Domain) return [];
       if (WITHOUT_WEIGHTS[m.Id]) return p.category === WITHOUT_WEIGHTS[m.Id] ? [i] : [];
+      if (pool === 'desecration_otherworldly') return JEWELLERY.includes(p.category) && w.find(([t]) => t === OTHERWORLDLY || p.tags.includes(t))[1] > 0 ? [i] : [];
       return (w.find(([t]) => p.tags.includes(t))?.[1] ?? 0) > 0 ? [i] : [];
     });
     if (applies.length === 0) continue;
@@ -290,7 +295,7 @@ export function build({ patch, work }) {
   entries.sort((a, b) => (a.pool + a.id < b.pool + b.id ? -1 : 1));
   const used = new Set(entries.flatMap(e => Object.keys(e.tiers).map(Number)));
   const content = {
-    profiles: profiles.map(({ category, tags }) => ({ category, tags })),
+    profiles: profiles.map(({ category, tags, heights }) => ({ category, tags, heights: heights.sort() })),
     bases: Object.fromEntries(Object.entries(baseKind).filter(([, k]) => used.has(indexOf.get(k))).sort(([a], [b]) => (a < b ? -1 : 1)).map(([n, k]) => [n, indexOf.get(k)])),
     entries,
   };

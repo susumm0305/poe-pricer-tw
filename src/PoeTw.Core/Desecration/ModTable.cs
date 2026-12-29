@@ -8,6 +8,7 @@ public enum ModPool
     Normal, // 一般詞綴池（褻瀆也可能骰出）
     Exclusive, // 烏拉曼、阿姆那姆、柯戈專屬
     Jewel, // 深淵珠寶專屬
+    Otherworldly, // 項鍊、戒指、腰帶的異界詞綴；只有一個等級
     Unique, // 某一種傳奇物品專屬；只有一個等級，沒有階級
 }
 
@@ -24,12 +25,13 @@ public sealed record ModPart(ModForm[] Chinese, ModForm[] English)
 // 一條詞綴。Tiers：底材種類 → 階級（1 最高）；沒有的底材骰不出這條。
 public sealed record ModEntry(string Id, ModPool Pool, string[] Gods, string Type, string Group, int Level, IReadOnlyDictionary<int, int> Tiers, ModPart[] Parts);
 
-public sealed record BaseProfile(string Category, string[] Tags);
+// Heights：這種底材的物品有幾格高；沒有資料時是空的。
+public sealed record BaseProfile(string Category, string[] Tags, int[]? Heights = null);
 
 // 褻瀆詞綴表。由 tools/tw/build_mods.mjs 從官方遊戲資料產生；也讀得懂上游（ExileAppraiser schema 1、2）的格式，用來對照。
 public sealed class ModTable
 {
-    public const int Format = 2;
+    public const int Format = 3;
     public const string FileName = "desecration-poe2.json";
 
     public required string Patch { get; init; }
@@ -65,7 +67,7 @@ public sealed class ModTable
             {
                 Patch = (string)root["patch"]!,
                 Content = (string)root["content"]!,
-                Profiles = [.. root["profiles"]!.AsArray().Select(p => new BaseProfile((string)p!["category"]!, Strings(p["tags"])))],
+                Profiles = [.. root["profiles"]!.AsArray().Select(p => new BaseProfile((string)p!["category"]!, Strings(p["tags"]), [.. (p["heights"]?.AsArray() ?? []).Select(h => (int)h!)]))],
                 Bases = root["bases"]!.AsObject().ToDictionary(b => b.Key, b => (int)b.Value!),
                 Entries = [.. root["entries"]!.AsArray().Select(e => new ModEntry((string)e!["id"]!, Pool((string)e["pool"]!), Strings(e["gods"]), (string)e["type"]!, (string)e["group"]!, (int)e["level"]!,
                     e["tiers"]!.AsObject().ToDictionary(t => int.Parse(t.Key), t => (int)t.Value!),
@@ -104,5 +106,5 @@ public sealed class ModTable
     }
 
     private static string[] Strings(JsonNode? n) => n is JsonArray a ? [.. a.Select(x => (string)x!)] : [];
-    private static ModPool Pool(string s) => s switch { "normal" => ModPool.Normal, "desecration_exclusive" => ModPool.Exclusive, "desecration_exclusive_jewel" => ModPool.Jewel, "desecration_unique" => ModPool.Unique, _ => throw new InvalidDataException($"不認得的詞綴池 {s}") };
+    private static ModPool Pool(string s) => s switch { "normal" => ModPool.Normal, "desecration_exclusive" => ModPool.Exclusive, "desecration_exclusive_jewel" => ModPool.Jewel, "desecration_otherworldly" => ModPool.Otherworldly, "desecration_unique" => ModPool.Unique, _ => throw new InvalidDataException($"不認得的詞綴池 {s}") };
 }

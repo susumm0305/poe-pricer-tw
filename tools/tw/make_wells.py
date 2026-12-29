@@ -1,4 +1,4 @@
-"""靈魂之井（褻瀆三選一）的合成畫面：從詞綴表隨機抽三條同一種底材骰得出的詞綴，依真實截圖量到的比例畫出面板。
+"""靈魂之井（褻瀆三選一）的合成畫面：從詞綴表隨機抽三條同一種底材骰得出、同為前綴或同為後綴的詞綴，依真實截圖量到的比例畫出面板。
 
     python make_wells.py --data ../../data/tw --font NotoSansCJKtc-Regular.otf --out scenes [--count 20] [--seed 1]
 
@@ -93,12 +93,32 @@ def tooltip(c, table, x, y, em, chinese, headers):
     return y + em * 1.4 * (len(rows) + 1), x + width / 2
 
 
+def item(c, rng, x, middle, cell, heights):
+    """物品格與裡面的物品：高度依官方物品圖量到的比例（1 格 .75–.96、2 格 1.3–1.95、3 格 2.51–2.96、4 格 3.76–3.97）。"""
+    red = rng.random() < .15
+    # 格子外圍是不透明的金屬框，內側一圈黃綠色的光。
+    c.box(x - cell * 1.42, middle - cell * 2.38, x + cell * 1.42, middle + cell * 2.38, (52, 50, 44))
+    c.draw.rectangle((x - cell * 1.08, middle - cell * 2.08, x + cell * 1.08, middle + cell * 2.08), fill=(14, 15, 13), outline=(150, 190, 30), width=max(1, round(cell / 16)))
+    c.box(x - cell, middle - cell * 2, x + cell, middle + cell * 2, (50, 10, 12) if red else (12, 12, 50))
+    if not heights:
+        return
+    h = rng.choice(heights)
+    tall = {1: (.75, .96), 2: (1.3, 1.95), 3: (2.51, 2.96), 4: (3.76, 3.97)}[h]
+    tall, wide = rng.uniform(*tall) * cell, (rng.uniform(.5, .85) if h in (1, 4) and rng.random() < .5 else rng.uniform(1.2, 1.8)) * cell
+    tone = rng.choice([(120, 118, 112), (92, 66, 44), (60, 120, 70), (150, 120, 60), (40, 38, 36)])
+    for k in range(9):
+        y0 = middle - tall / 2 + tall * k / 9
+        w = wide * rng.uniform(.55, 1) / 2
+        c.draw.rectangle((x - w, y0, x + w, y0 + tall / 9), fill=tuple(max(0, v + rng.randint(-25, 25)) for v in tone))
+
+
 def well(rng, table, by_profile, fontfile, chinese):
     c = Canvas(rng, fontfile)
     em = c.h / 62 * rng.uniform(.88, 1.15)
-    profile = rng.choice([p for p, es in by_profile.items() if len(es) > 5])
+    # 遊戲的三個選項同為前綴或同為後綴。
+    profile, kind = rng.choice([(p, k) for p, es in by_profile.items() for k in ("Prefix", "Suffix", "Unique") if sum(e["type"] == k for e in es) >= 3])
     options, truth = [], []
-    for e in rng.sample(by_profile[profile], 3):
+    for e in rng.sample([e for e in by_profile[profile] if e["type"] == kind], 3):
         texts = [written(rng, p, chinese) for p in e["parts"]]
         options.append([line for t in texts for line in wrap(t, c.font(em), em * 27, chinese)])
         truth.append(dict(id=e["id"], tier=e["tiers"][str(profile)], texts=texts))
@@ -109,7 +129,7 @@ def well(rng, table, by_profile, fontfile, chinese):
     gold = (222, 196, 128)
     c.box(x - em * 6, top - em * 1.4, x + em * 6, top + em * 1.4, gold)
     c.text(x, top, "靈魂之井" if chinese else "THE WELL OF SOULS", em * (1.9 if chinese else 1.25), (30, 22, 12))
-    c.box(x - em * 3.5, top + em * 2, x + em * 3.5, top + em * 12.6, rng.choice([(16, 14, 60), (60, 8, 14)]), (120, 160, 20))
+    item(c, rng, x, top + em * 30.1 * .261, em * 30.1 * .39 / 4, table["profiles"][profile].get("heights"))
     first = top + em * (17.2 - 4.55 / 2)
     c.box(x - em * 14.5, first, x + em * 14.5, first + sum(heights), (14, 16, 12), (70, 66, 54))
     colour = tuple(v + rng.randint(-14, 14) for v in (160, 176, 134))

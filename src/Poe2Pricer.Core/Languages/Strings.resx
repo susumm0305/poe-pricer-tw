@@ -1224,4 +1224,7 @@ The tier is worked out from the text and the value; the game does not state it. 
   <data name="RevealUnique" xml:space="preserve">
     <value>unique item only</value>
   </data>
+  <data name="RevealOtherworldly" xml:space="preserve">
+    <value>otherworldly</value>
+  </data>
 </root>

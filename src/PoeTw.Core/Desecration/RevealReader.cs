@@ -8,7 +8,7 @@ using PoeTw.Core.Ocr;
 namespace PoeTw.Core.Desecration;
 
 // 一次讀取的結果。Region：放大重讀的範圍（沒有重讀時為 null）；Rows：面板範圍內的文字行（診斷用，不含聊天等其他文字）。
-public sealed record Reveal(RevealResult Result, IReadOnlyList<TextRow> Rows, Rect? Region, double Milliseconds, ModTable Table, bool Chinese)
+public sealed record Reveal(RevealResult Result, IReadOnlyList<TextRow> Rows, Rect? Region, double Milliseconds, ModTable Table, bool Chinese, double? ItemCells = null)
 {
     // 診斷紀錄：資料版本、讀到的原文與正規化結果、面板位置、候選與數值範圍、沒有確認的原因（shown）。
     public JsonObject Report(string? problem, IReadOnlyList<RevealTag> shown)
@@ -17,7 +17,7 @@ public sealed record Reveal(RevealResult Result, IReadOnlyList<TextRow> Rows, Re
         return new()
         {
             ["dataPatch"] = Table.Patch, ["dataContent"] = Table.Content, ["problem"] = problem, ["language"] = Chinese ? "zh-Hant" : "en", ["milliseconds"] = Math.Round(Milliseconds, 1),
-            ["region"] = Region is { } r ? Box(r.X, r.Y, r.Right, r.Bottom) : null, ["anchors"] = Result.Anchors,
+            ["region"] = Region is { } r ? Box(r.X, r.Y, r.Right, r.Bottom) : null, ["anchors"] = Result.Anchors, ["itemCells"] = ItemCells is { } cells ? Math.Round(cells, 2) : null,
             ["bases"] = Result.Shared ? new JsonArray([.. Result.Profiles.Select(p => Table.Profiles[p].Category).Distinct().Select(c => (JsonNode)c)]) : null,
             ["options"] = new JsonArray([.. Result.Groups.Select(g => (JsonNode)new JsonObject
             {
@@ -72,7 +72,9 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
 
         var index = Index(mods, chinese);
         var rows = Rows(texts.Select(t => (t.Text, t.Box)), LabelHeight(chinese));
-        var result = Judge(rows, index, title, confirm, out var veto, Twice(bgr, chinese));
+        // 標題與按鈕都在時，物品格的位置就確定了。
+        var cells = new Lazy<double?>(() => title is { } t && confirm is { } c && Paired(t, c, chinese) ? ItemSlot.Measure(bgr, new(t.X + t.Width / 2.0, t.Y + t.Height / 2.0), new(c.X + c.Width / 2.0, c.Y + c.Height / 2.0)) : null);
+        var result = Judge(rows, index, title, confirm, out var veto, Twice(bgr, chinese), () => ItemSlot.Heights(cells.Value));
         Rect? region = null;
         // 只有按鈕（一般對話框）或只有標題（物件的名稱）、又沒有任何像詞綴的字，就不是打開的面板。
         bool open = title is not null && (confirm is not null || rows.Any(r => index.Match(r.Text) is not null)) || result is not null;
@@ -80,7 +82,7 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
         {
             region = Around(title, confirm, bgr.Size(), chinese);
             var closer = Closer(bgr, region.Value);
-            var again = Judge(closer, index, title, confirm, out var vetoAgain, Twice(bgr, chinese));
+            var again = Judge(closer, index, title, confirm, out var vetoAgain, Twice(bgr, chinese), () => ItemSlot.Heights(cells.Value));
             if (again is { Anchors: > 0 } && (result is not { Anchors: > 0 } || Worth(again) > Worth(result)))
                 (result, rows) = (again, closer);
             veto ??= vetoAgain;
@@ -95,7 +97,7 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
             }
             return null;
         }
-        return new(result, Inside(rows), region, Stopwatch.GetElapsedTime(started).TotalMilliseconds, mods, chinese);
+        return new(result, Inside(rows), region, Stopwatch.GetElapsedTime(started).TotalMilliseconds, mods, chinese, cells.IsValueCreated ? cells.Value : null);
     }
 
     // 選項和標題、按鈕在同一欄置中。只看那一欄：旁邊的物品說明視窗有許多高度交錯的詞綴，會把三個選項隔開。
@@ -155,8 +157,8 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
     // 按鈕在標題正下方，屬於同一個面板。
     private static bool Paired(Rect title, Rect confirm, bool chinese) => confirm.Y > title.Bottom && Math.Abs(confirm.X + confirm.Width / 2.0 - title.X - title.Width / 2.0) < 6 * Em(title, true, chinese);
 
-    // 從文字行判斷三個選項，並標出沒讀好的。same：同一行再讀一次的數字是否相同（行、文字高度）。
-    public static RevealResult? Judge(IReadOnlyList<TextRow> rows, ModIndex index, Rect? title, Rect? confirm, out PanelVeto? veto, Func<ModRow, double, bool>? same = null)
+    // 從文字行判斷三個選項，並標出沒讀好的。same：同一行再讀一次的數字是否相同（行、文字高度）。heights：物品可能有幾格高。
+    public static RevealResult? Judge(IReadOnlyList<TextRow> rows, ModIndex index, Rect? title, Rect? confirm, out PanelVeto? veto, Func<ModRow, double, bool>? same = null, Func<int[]?>? heights = null)
     {
         if (Column(rows, index, title, confirm, out veto) is not { } found)
             return null;
@@ -166,7 +168,7 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
             double height = TextRow.Median(found.Groups.SelectMany(g => g.Rows).Select(r => r.LineHeight));
             found = found with { Groups = [.. found.Groups.Select(g => g with { Unsure = !g.Rows.All(r => same(r, height)) })] };
         }
-        return RevealMatcher.Narrow(found, index);
+        return RevealMatcher.Narrow(found, index, found.Anchors > 0 ? heights?.Invoke() : null);
     }
 
     // 數字是判斷階級的唯一依據，少讀一位數會得到另一個看起來正常的階級。

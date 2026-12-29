@@ -6,7 +6,7 @@ using PoeTw.Core.Desecration;
 
 namespace PoeTw.Replay;
 
-// 詞綴表的辨識回歸：表內每一條詞綴，數值取下限、中間、上限，和同一種底材的另外兩條一起放進面板。
+// 詞綴表的辨識回歸：表內每一條詞綴，數值取下限、中間、上限，和同一種底材、同為前綴或同為後綴的另外兩條一起放進面板。
 //   Run     文字都讀對：真正的階級一定要在候選之內，所以只剩一個候選時一定是對的。
 //   Damaged 有一行沒讀好（漏掉、認不出、少一位數）：沒把握的可以不顯示，但不能顯示錯的單一階級。
 // 資料更新發佈前與單元測試共用。
@@ -63,7 +63,8 @@ public static class ModCheck
             foreach (double at in values)
             {
                 int profile = entry.Tiers.Keys.ElementAt(random.Next(entry.Tiers.Count));
-                ModEntry[] three = [entry, .. Enumerable.Range(0, 2).Select(_ => byProfile[profile][random.Next(byProfile[profile].Length)])];
+                var same = byProfile[profile].Where(e => e.Type == entry.Type).ToArray();
+                ModEntry[] three = [entry, .. Enumerable.Range(0, 2).Select(_ => same[random.Next(same.Length)])];
                 string?[][] texts = [.. three.Select((e, k) => e.Parts.Select(p => p.In(chinese)[0]).Select(f => (string?)Shown(f, k == 0 ? at : random.NextDouble())).ToArray())];
                 string? changed = null;
                 if (damage is { } kind)
