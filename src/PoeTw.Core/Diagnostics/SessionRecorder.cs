@@ -124,7 +124,7 @@ public sealed class SessionRecorder : IDisposable
         int em = Math.Max(12, (int)(data["options"]!.AsArray().Min(o => (int)o!["box"]![3]! / (double)Math.Max(1, o["rows"]!.AsArray().Count)))) ;
         // 左右只到面板的框（半寬約 14 個字），外面可能是聊天。
         int half = Math.Min(Math.Max(panel.Width / 2 + em, em * 8), em * 14);
-        panel = new Rect(panel.X + panel.Width / 2 - half, panel.Y - em * 24, half * 2, panel.Height + em * 32) & new Rect(0, 0, bgr.Width, bgr.Height);
+        panel = new Rect(panel.X + panel.Width / 2 - half, panel.Y - em * 24, half * 2, panel.Height + em * 28 + em / 2) & new Rect(0, 0, bgr.Width, bgr.Height);
         (data["width"], data["height"], data["frame"]) = (bgr.Width, bgr.Height, Picture(bgr, TimeSpan.FromSeconds(2), keep: panel));
         Write("desecration", data);
     }
