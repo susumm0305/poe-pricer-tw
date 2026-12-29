@@ -14,6 +14,8 @@ public sealed partial record Settings
     public bool GroundPrices { get; init; } = true;
     // 滑鼠指著物品時按鍵查價（倉庫、背包、祭祀獎勵、商店…任何有物品說明視窗的地方）。
     public bool HoverPrices { get; init; } = true;
+    // POE2 靈魂之井（褻瀆三選一）：標出每個選項的階級與數值範圍。
+    public bool Desecration { get; init; } = true;
     public decimal GroundMinimum { get; init; } = 1;
     // "low"：混沌石（POE1）／崇高石（POE2）；"div"：神聖石。
     public string GroundMinimumUnit { get; init; } = "low";

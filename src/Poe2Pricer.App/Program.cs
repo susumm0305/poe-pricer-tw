@@ -147,6 +147,8 @@ public static class Program
             return 1;
         // The official names of both games: shipped with the program, updated apart from it.
         var names = new DataStore(Path.Combine(AppContext.BaseDirectory, "data", "tw"), Path.Combine(Settings.Folder, "names"), FileLog.Write);
+        // 褻瀆詞綴表：第一次用到時才載入，和名稱資料一起更新。
+        var mods = new PoeTw.Core.Desecration.ModStore(Path.Combine(AppContext.BaseDirectory, "data", "tw"), Path.Combine(Settings.Folder, "names"), FileLog.Write);
         GameNames.Use(names.Load(GameId.Poe2));
         TradesClient.Names = game => names.Load(game).Ids;
         using var readers = new GroundReaders(OcrModels.Folder, names);
@@ -233,7 +235,7 @@ public static class Program
         // The game's explosives counter, for the chain's expedition boundaries (RuneChain.Complete).
         using var explosives = new ExplosivesReader(ui);
         FileLog.Write($"Rune chain: the explosives counter's digits are known for screens {string.Join(", ", explosives.DigitHeights)} px high (the controller block's line and the keyboard button's box)");
-        using var ground = new Poe2Pricer.Core.Ground.GroundGameWindow(readers, () => prices.Ready, settings, TimeProvider.System);
+        using var ground = new Poe2Pricer.Core.Ground.GroundGameWindow(readers, () => prices.Ready, settings, TimeProvider.System) { Reveal = new(readers, mods) };
         var windows = GameWindows.Standard(pipeline, trade, chain, ground);
         using var engine = new OverlayEngine(windows, screen, prices, () => rumourBook, settings, TimeProvider.System, FileLog.Write, chain, explosives);
         using var input = new PlayerInput(app.Dispatcher);
@@ -257,6 +259,7 @@ public static class Program
             // The windows measured against a version are POE2's.
             if (screen.Game != GameId.Poe2)
                 return;
+            mods.GameVersion = version;
             FileLog.Write($"Game version: {version} (this release was tested with {Poe2Pricer.Core.AppInfo.TestedGameVersion})");
             model.Warn("gameversion", Poe2Pricer.Core.AppInfo.SameGamePatch(version, Poe2Pricer.Core.AppInfo.TestedGameVersion) ? null : new Poe2Pricer.Core.Told("GameVersionDiffers", version, Poe2Pricer.Core.AppInfo.TestedGameVersion), hint: "gameversion");
         });
@@ -453,7 +456,7 @@ public static class Program
             ["league"] = prices.Ready?.League,
             ["pricesAt"] = prices.Ready?.Market?.Newest?.ToString("o"),
             ["names"] = names.Load(screen.Game).Patch,
-            ["settings"] = System.Text.Json.JsonSerializer.SerializeToNode(new { savedSettings.AutomaticReading, savedSettings.Performance, savedSettings.GroundPrices, savedSettings.HoverPrices, savedSettings.GroundMinimum, savedSettings.GroundMinimumUnit, savedSettings.GroundFontSize, savedSettings.CaptureGameWindow }),
+            ["settings"] = System.Text.Json.JsonSerializer.SerializeToNode(new { savedSettings.AutomaticReading, savedSettings.Performance, savedSettings.GroundPrices, savedSettings.HoverPrices, savedSettings.Desecration, savedSettings.GroundMinimum, savedSettings.GroundMinimumUnit, savedSettings.GroundFontSize, savedSettings.CaptureGameWindow }),
         }, () => savedSettings.AutomaticReading);
         void Bind(Settings s)
         {
@@ -811,6 +814,8 @@ public static class Program
             string priced = book is null ? Texts.Get("ToolNoPrices")
                 : Texts.Get("ToolPrices", book.League, book.Count, book.Market?.Newest is { } at ? at.ToLocalTime().ToString("MM/dd HH:mm") : "—");
             string named = Texts.Get("ToolNames", names.Load(GameId.Poe1).Patch, names.Load(GameId.Poe2).Patch);
+            if (screen.Game == GameId.Poe2 && savedSettings.Desecration)
+                named += "\n" + (mods.Problem is { } problem ? Texts.Get("RevealDataOld", problem) : Texts.Get("ToolMods", mods.Table!.Patch));
             model.Tool.State = played + "\n" + priced + "\n" + named;
             model.Tool.Diagnosis = diagnosis is { Running: true, Started: { } since }
                 ? Texts.Get("ToolDiagnosisRunning", (int)(DateTimeOffset.UtcNow - since).TotalMinutes, diagnosis.Summary?.Readings ?? 0, Poe2Pricer.Ui.HotKey.Shown(savedSettings.ReportKey))
@@ -831,9 +836,11 @@ public static class Program
                 {
                     using var http = new System.Net.Http.HttpClient(Poe2Pricer.Core.Market.Connecting.Handler()) { Timeout = TimeSpan.FromSeconds(60) };
                     http.DefaultRequestHeaders.UserAgent.ParseAdd(AppInfo.UserAgent);
-                    var updated = await names.UpdateAsync(http);
+                    var updated = (await names.UpdateAsync(http)).Select(g => $"{g.Shown()} {names.Load(g).Patch}").ToList();
+                    if (await mods.UpdateAsync(http))
+                        updated.Add(Texts.Get("ToolMods", mods.Table?.Patch ?? "—"));
                     if (updated.Count > 0)
-                        Done(Texts.Get("ToolDataUpdated", string.Join("、", updated.Select(g => $"{g.Shown()} {names.Load(g).Patch}"))));
+                        Done(Texts.Get("ToolDataUpdated", string.Join("、", updated)));
                     else if (asked)
                         Done(Texts.Get("ToolDataCurrent"));
                 }
@@ -915,7 +922,8 @@ public static class Program
                         UpdateNames(asked: true);
                         break;
                     case "data-rollback":
-                        Done(names.RollBack(screen.Game) ? Texts.Get("ToolRolledBack", screen.Game.Shown(), names.Load(screen.Game).Patch) : Texts.Get("ToolNothingToRollBack", screen.Game.Shown()));
+                        bool namesBack = names.RollBack(screen.Game), modsBack = screen.Game == GameId.Poe2 && mods.RollBack();
+                        Done(namesBack || modsBack ? Texts.Get("ToolRolledBack", screen.Game.Shown(), names.Load(screen.Game).Patch + (modsBack ? "、" + Texts.Get("ToolMods", mods.Table?.Patch ?? "—") : "")) : Texts.Get("ToolNothingToRollBack", screen.Game.Shown()));
                         break;
                     case "settings-backup":
                         var save = new Microsoft.Win32.SaveFileDialog { FileName = "poe-pricer-tw-settings.json", Filter = "JSON|*.json" };

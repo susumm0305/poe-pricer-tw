@@ -42,6 +42,9 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
     // 滑鼠指向的物品查價完成（診斷紀錄用）。
     public event Action<TooltipPrice>? Hovered;
 
+    // POE2 靈魂之井的三選一；沒有設定時不判斷。
+    public RevealPanel? Reveal { get; init; }
+
     public static GroundOptions Options(Settings s) => new(s.GroundMinimum, s.GroundMinimumUnit);
 
     // 價格必須屬於正在讀的那款遊戲；切換遊戲後新價格還沒載入時寧可沒有。
@@ -78,6 +81,8 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
                 return Task.FromResult<IOpenWindow?>(new Open(this, null, null, []));
             }
             var scan = reader.Read(frame.Image, Session.DetectHeight);
+            if (Reveal?.Look(this, frame, scan, context) is { } reveal)
+                return Task.FromResult<IOpenWindow?>(reveal);
             var hover = context.Settings.HoverPrices ? Hover(scan, reader, frame) : null;
             bool any = hover is not null || context.Settings.GroundPrices && scan.Texts.Any(t => t.Item is not null);
             if (any)
@@ -172,10 +177,14 @@ public sealed class GroundGameWindow : IGameWindow, IDisposable
         // 價格牌的大小由字數估算；實際繪製時以量到的字寬為準（LabelLayer.DrawTag）。
         private static Label Tag(Settings settings, string text, Box at, decimal divine)
         {
-            double size = Math.Clamp(settings.GroundFontSize, 10, 40), width = text.Sum(c => c > 0x2E80 ? 1 : c is ' ' or '.' or ',' ? .3 : .62) * size;
-            return new Label(at with { Width = (int)Math.Ceiling(width + 12), Height = (int)Math.Ceiling(size * 1.5) }, text, null, divine >= 1 ? "div" : "low", Labels.TierOf(divine), false, Tag: size);
+            double size = Math.Clamp(settings.GroundFontSize, 10, 40);
+            var (width, height) = TagSize(text, size);
+            return new Label(at with { Width = width, Height = height }, text, null, divine >= 1 ? "div" : "low", Labels.TierOf(divine), false, Tag: size);
         }
     }
+
+    internal static Size TagSize(string text, double size) =>
+        new((int)Math.Ceiling(text.Sum(c => c > 0x2E80 ? 1 : c is ' ' or '.' or ',' ? .3 : .62) * size + 12), (int)Math.Ceiling(size * 1.5));
 
     public void Dispose() => Session.Dispose();
 }

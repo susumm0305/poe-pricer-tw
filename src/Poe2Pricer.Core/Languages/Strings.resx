@@ -1154,4 +1154,65 @@ You use this at your own risk. Every price is available by key as well.</value>
   <data name="ReasonBelowMinimum" xml:space="preserve">
     <value>below the threshold</value>
   </data>
+  <data name="SwitchDesecration" xml:space="preserve">
+    <value>Desecration: tiers of the three options (POE2)</value>
+  </data>
+  <data name="TipDesecration" xml:space="preserve">
+    <value>At the Well of Souls, the key shows beside every option which tier it is likely to be, its range of values and where it comes from (normal, Ulaman, Amanamu, Kurgal, abyssal jewel).
+The tier is worked out from the text and the value; the game does not state it. Where several tiers are possible, all are named; where the text was not read for certain, it says so.</value>
+  </data>
+  <data name="RevealUnconfirmed" xml:space="preserve">
+    <value>Tier not confirmed</value>
+  </data>
+  <data name="RevealNoData" xml:space="preserve">
+    <value>the modifier data does not fit this version of the game</value>
+  </data>
+  <data name="RevealNumberMissing" xml:space="preserve">
+    <value>a number was not read</value>
+  </data>
+  <data name="RevealLineUnread" xml:space="preserve">
+    <value>a line was not recognised</value>
+  </data>
+  <data name="RevealOutOfRange" xml:space="preserve">
+    <value>the value lies outside every known tier</value>
+  </data>
+  <data name="RevealTooMany" xml:space="preserve">
+    <value>{0} modifiers are possible</value>
+  </data>
+  <data name="RevealGuess" xml:space="preserve">
+    <value> (estimated)</value>
+  </data>
+  <data name="RevealOr" xml:space="preserve">
+    <value>or</value>
+  </data>
+  <data name="RevealTo" xml:space="preserve">
+    <value> to </value>
+  </data>
+  <data name="RevealNow" xml:space="preserve">
+    <value> (now {0})</value>
+  </data>
+  <data name="RevealNormal" xml:space="preserve">
+    <value>normal</value>
+  </data>
+  <data name="RevealJewel" xml:space="preserve">
+    <value>abyssal jewel</value>
+  </data>
+  <data name="RevealGod_ulaman" xml:space="preserve">
+    <value>Ulaman</value>
+  </data>
+  <data name="RevealGod_amanamu" xml:space="preserve">
+    <value>Amanamu</value>
+  </data>
+  <data name="RevealGod_kurgal" xml:space="preserve">
+    <value>Kurgal</value>
+  </data>
+  <data name="RevealShown" xml:space="preserve">
+    <value>Desecration: {0} options read, tiers are estimates</value>
+  </data>
+  <data name="RevealDataOld" xml:space="preserve">
+    <value>Desecration: no tiers shown – {0}</value>
+  </data>
+  <data name="ToolMods" xml:space="preserve">
+    <value>Desecration modifiers {0}</value>
+  </data>
 </root>

@@ -82,6 +82,7 @@ public sealed class ToolViewModel : ObservableObject
 
     public bool GroundPrices { get => settings.GroundPrices; set => Set(s => s with { GroundPrices = value }, nameof(GroundPrices)); }
     public bool HoverPrices { get => settings.HoverPrices; set => Set(s => s with { HoverPrices = value }, nameof(HoverPrices)); }
+    public bool Desecration { get => settings.Desecration; set => Set(s => s with { Desecration = value }, nameof(Desecration)); }
     public bool UpdateGameData { get => settings.UpdateGameData; set => Set(s => s with { UpdateGameData = value }, nameof(UpdateGameData)); }
 
     public string Minimum
