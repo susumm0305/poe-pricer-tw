@@ -2,29 +2,30 @@
  "game": "poe2",
  "well": {
   "chinese": true,
-  "profile": 41,
+  "profile": 21,
   "options": [
    {
-    "id": "AbyssModArmourJewelleryUlamanSuffixStrengthAndDexterity",
-    "tier": 1,
+    "id": "LocalIncreasedPhysicalDamagePercentAndAccuracyRating7",
+    "tier": 2,
     "texts": [
-     "+13點力量與敏捷"
+     "增加67%物理傷害",
+     "+157命中值"
     ]
    },
    {
-    "id": "LocalIncreasedArmourAndEnergyShieldAndMana2",
-    "tier": 5,
+    "id": "LocalIncreasedPhysicalDamagePercentAndAccuracyRating1",
+    "tier": 8,
     "texts": [
-     "增加17%護甲值和能量護盾",
-     "+14最大魔力"
+     "增加17%物理傷害",
+     "+17命中值"
     ]
    },
    {
-    "id": "LocalIncreasedArmourAndEnergyShieldAndMana6",
+    "id": "AbyssModCrossbowAmanamuPrefixGrenadeDamageAndDuration",
     "tier": 1,
     "texts": [
-     "增加39%護甲值和能量護盾",
-     "+35最大魔力"
+     "增加113%擲彈傷害",
+     "增加21%擲彈技能的持續時間"
     ]
    }
   ]

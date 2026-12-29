@@ -1,4 +1,4 @@
-"""靈魂之井（褻瀆三選一）的合成畫面：從詞綴表隨機抽三條同一種底材骰得出的詞綴，依真實截圖量到的比例畫出面板。
+"""靈魂之井（褻瀆三選一）的合成畫面：從詞綴表隨機抽三條同一種底材骰得出、同為前綴或同為後綴的詞綴，依真實截圖量到的比例畫出面板。
 
     python make_wells.py --data ../../data/tw --font NotoSansCJKtc-Regular.otf --out scenes [--count 20] [--seed 1]
 
@@ -96,9 +96,10 @@ def tooltip(c, table, x, y, em, chinese, headers):
 def well(rng, table, by_profile, fontfile, chinese):
     c = Canvas(rng, fontfile)
     em = c.h / 62 * rng.uniform(.88, 1.15)
-    profile = rng.choice([p for p, es in by_profile.items() if len(es) > 5])
+    # 遊戲的三個選項同為前綴或同為後綴。
+    profile, kind = rng.choice([(p, k) for p, es in by_profile.items() for k in ("Prefix", "Suffix", "Unique") if sum(e["type"] == k for e in es) >= 3])
     options, truth = [], []
-    for e in rng.sample(by_profile[profile], 3):
+    for e in rng.sample([e for e in by_profile[profile] if e["type"] == kind], 3):
         texts = [written(rng, p, chinese) for p in e["parts"]]
         options.append([line for t in texts for line in wrap(t, c.font(em), em * 27, chinese)])
         truth.append(dict(id=e["id"], tier=e["tiers"][str(profile)], texts=texts))

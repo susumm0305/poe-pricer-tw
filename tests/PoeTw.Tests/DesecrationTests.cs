@@ -107,4 +107,15 @@ public class DesecrationTests
         // 範圍是負數的詞綴，畫面上是減號。
         Assert.NotNull(new ModIndex(Official.Value, true).Match("你所詛咒的敵人-7%混沌抗性"));
     }
+
+    // 褻瀆前就決定了是前綴還是後綴：前兩個選項只可能是前綴時，第三個也是前綴（實機測試遇到的頭盔）。
+    [Fact]
+    public void TheThreeOptionsShareTheirAffixType()
+    {
+        var (rows, title, confirm) = ModCheck.Panel([["增加24%能量護盾", "+19最大魔力"], ["+424命中值"], ["增加15%找到的物品稀有度"]], true);
+        var result = RevealReader.Judge(rows, new ModIndex(Official.Value, true), title, confirm, out _)!;
+        Assert.True(result.Shared);
+        Assert.Equal(["LocalIncreasedEnergyShieldAndMana3", "IncreasedAccuracy8", "ItemFoundRarityIncreasePrefix2"], result.Groups.Select(g => Assert.Single(Assert.Single(g.Candidates).Ids)));
+        Assert.Equal([4, 2, 2], result.Groups.Select(g => Assert.Single(g.Candidates[0].Tiers)));
+    }
 }

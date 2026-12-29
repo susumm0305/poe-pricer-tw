@@ -14,7 +14,7 @@ import { appendFileSync, copyFileSync, existsSync, readFileSync, rmSync, writeFi
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-const FORMAT = 2, FILE = 'desecration-poe2.json';
+const FORMAT = 3, FILE = 'desecration-poe2.json';
 // 兩個來源至少有一個要覆蓋這麼多、並且這麼一致。目前實測：PoB2 100 %、ExileAppraiser 97 %以上（差異見 docs/tw/DESECRATION.md）。
 const LEAST_COVERED = 0.8, LEAST_SAME = 0.95;
 const SOURCES = {
@@ -35,7 +35,7 @@ function selfCheck(data, before) {
   if (data.diagnostics.problems.length) wrong.push(`有 ${data.diagnostics.problems.length} 項無法解析：${data.diagnostics.problems.slice(0, 5).join('；')}`);
   if (data.diagnostics.untranslated.length) wrong.push(`${data.diagnostics.untranslated.length} 條沒有繁中文字：${data.diagnostics.untranslated.slice(0, 5).join('、')}`);
   const count = (d, pool) => d.entries.filter(e => e.pool === pool).length;
-  for (const [pool, least] of [['normal', 800], ['desecration_exclusive', 120], ['desecration_exclusive_jewel', 15], ['desecration_unique', 60]]) {
+  for (const [pool, least] of [['normal', 800], ['desecration_exclusive', 120], ['desecration_exclusive_jewel', 15], ['desecration_unique', 60], ['desecration_otherworldly', 20]]) {
     if (count(data, pool) < least) wrong.push(`${pool} 只有 ${count(data, pool)} 條`);
     if (before && count(data, pool) < count(before, pool) * 0.7) wrong.push(`${pool} 從 ${count(before, pool)} 條減少到 ${count(data, pool)} 條`);
   }
@@ -143,8 +143,8 @@ if (!wrong.length) {
     const was = new Map(before.entries.map(e => [e.id, JSON.stringify({ ...e, tiers: 0 })])), now = new Map(data.entries.map(e => [e.id, JSON.stringify({ ...e, tiers: 0 })]));
     say(`- 新增 ${[...now.keys()].filter(i => !was.has(i)).length}、刪除 ${[...was.keys()].filter(i => !now.has(i)).length}、文字或數值改變 ${[...now].filter(([i, t]) => was.has(i) && was.get(i) !== t).length}`);
   }
-  // map：換界石；breach_desecration：創世樹的飾品。其他的是遊戲新增的，要由人決定是否支援。
-  const unknown = Object.entries(data.diagnostics.left ?? {}).filter(([t]) => !['map', 'breach_desecration'].includes(t));
+  // map：換界石。其他的是遊戲新增的，要由人決定是否支援。
+  const unknown = Object.entries(data.diagnostics.left ?? {}).filter(([t]) => t !== 'map');
   if (unknown.length) say(`- ⚠️ 有新的褻瀆詞綴類別沒有收錄：${unknown.map(([t, n]) => `${t} ${n} 條`).join('、')}`);
   sources = await crossCheck(data);
   const agrees = s => s.compared >= data.entries.length * LEAST_COVERED && s.same >= s.compared * LEAST_SAME;

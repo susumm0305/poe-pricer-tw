@@ -39,7 +39,7 @@ public sealed class RevealText(Func<string, object[], string> say)
             // 可能太多（例如單手與雙手武器的範圍重疊）：只列階級，不列每一種的範圍。
             if (g.Candidates.Length > 2)
             {
-                string tiers = Tiers([.. g.Candidates.Where(c => c.Pool != ModPool.Unique).SelectMany(c => c.Tiers).Distinct().Order()]);
+                string tiers = Tiers([.. g.Candidates.Where(Tiered).SelectMany(c => c.Tiers).Distinct().Order()]);
                 tags.Add(new($"{(tiers.Length > 0 ? tiers + Bar : "")}{Say("RevealTooMany", g.Candidates.Length)}{Say("RevealGuess")}", At(g.Rows[0]), null));
                 continue;
             }
@@ -47,12 +47,12 @@ public sealed class RevealText(Func<string, object[], string> say)
             bool guess = !reveal.Result.Shared || g.Candidates.Length > 1 || g.Candidates[0].Tiers.Length > 1 || g.Candidates[0].Fuzzy;
             for (int i = 0; i < matched.Length; i++)
             {
-                string Part(RevealCandidate c) => string.Join(Bar, new[] { i == 0 && c.Pool != ModPool.Unique ? Tiers(c.Tiers) : null, Values(c.Rows[i].Form, matched[i].Match!.Numbers, c == g.Candidates[^1]), i == 0 ? Source(c) : null }.Where(t => !string.IsNullOrEmpty(t)));
+                string Part(RevealCandidate c) => string.Join(Bar, new[] { i == 0 && Tiered(c) ? Tiers(c.Tiers) : null, Values(c.Rows[i].Form, matched[i].Match!.Numbers, c == g.Candidates[^1]), i == 0 ? Source(c) : null }.Where(t => !string.IsNullOrEmpty(t)));
                 string text = string.Join($" {Say("RevealOr")} ", g.Candidates.Select(Part).Where(t => t.Length > 0).Distinct());
                 if (i == 0 && guess)
                     text += Say("RevealGuess");
                 if (text.Length > 0)
-                    tags.Add(new(text, At(matched[i]), guess || g.Candidates[0].Pool == ModPool.Unique ? null : g.Candidates[0].Tiers[0]));
+                    tags.Add(new(text, At(matched[i]), guess || !Tiered(g.Candidates[0]) ? null : g.Candidates[0].Tiers[0]));
             }
         }
         return tags;
@@ -83,10 +83,14 @@ public sealed class RevealText(Func<string, object[], string> say)
     private static string Tiers(int[] tiers) =>
         tiers.Length > 3 ? $"T{tiers[0]}–T{tiers[^1]}" : string.Join('／', tiers.Select(t => $"T{t}"));
 
+    // 傳奇專屬與異界詞綴只有一個等級，寫 T1 沒有意義。
+    private static bool Tiered(RevealCandidate c) => c.Pool is not (ModPool.Unique or ModPool.Otherworldly);
+
     private string Source(RevealCandidate c) => c.Pool switch
     {
         ModPool.Exclusive => string.Join('／', c.Gods.Select(g => Say($"RevealGod_{g}"))),
         ModPool.Jewel => Say("RevealJewel"),
+        ModPool.Otherworldly => Say("RevealOtherworldly"),
         ModPool.Unique => Say("RevealUnique"),
         _ => Say("RevealNormal"),
     };

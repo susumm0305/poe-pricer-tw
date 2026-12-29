@@ -12,8 +12,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-export const FORMAT = 2;
-const GENERATOR = 2;
+export const FORMAT = 3;
+const GENERATOR = 3;
 
 const CHINESE = 'Traditional Chinese';
 // ModDomains：1 裝備、11 珠寶、28 褻瀆。
@@ -38,6 +38,8 @@ const WITHOUT_WEIGHTS = {
 };
 // 傳奇物品專屬的褻瀆詞綴（庫勒馬克、監視者、井之心、永恆珠寶）：權重鍵是傳奇自己的標籤，不在任何底材上。
 // 同一種傳奇的前綴、後綴與編號合成一類。只有一個等級，沒有階級可言。
+// 「褻瀆一件稀有項鍊、戒指或腰帶，有機率獲得異界詞綴」：底材不變，那次褻瀆多一個標籤。
+const OTHERWORLDLY = 'breach_desecration', JEWELLERY = ['amulet', 'ring', 'belt'];
 const uniqueKind = tag => tag.replace(/(_special)?_(prefix|suffix)$|_\d+$/, '');
 const UNUSED = /\[?(DNT|DO NOT USE|UNUSED|WIP)\b|^\s*$|^\.\.\.$/i;
 const HAN = /\p{Script=Han}/u;
@@ -221,6 +223,7 @@ export function build({ patch, work }) {
     let pool = null, gods = [];
     if (special) pool = w.some(([t, v]) => v > 0 && t !== 'map') ? 'desecration_unique' : null;
     else if (m.Domain === DOMAIN.item || m.Domain === DOMAIN.jewel) pool = 'normal';
+    else if (m.Domain === DOMAIN.desecrated && w.some(([t, v]) => t === OTHERWORLDLY && v > 0)) pool = 'desecration_otherworldly';
     else if (m.Domain === DOMAIN.desecrated && m.Id.startsWith('AbyssMod')) {
       gods = godsOf(m, w);
       pool = gods.length > 0 ? 'desecration_exclusive' : m.Id.startsWith('AbyssModJewel') || m.Id.startsWith('AbyssModRadiusJewel') ? 'desecration_exclusive_jewel' : null;
@@ -257,6 +260,7 @@ export function build({ patch, work }) {
       // 褻瀆詞綴的權重表同時包含裝備與珠寶；一般詞綴只在自己的網域。
       if (pool === 'normal' && p.domain !== m.Domain) return [];
       if (WITHOUT_WEIGHTS[m.Id]) return p.category === WITHOUT_WEIGHTS[m.Id] ? [i] : [];
+      if (pool === 'desecration_otherworldly') return JEWELLERY.includes(p.category) && w.find(([t]) => t === OTHERWORLDLY || p.tags.includes(t))[1] > 0 ? [i] : [];
       return (w.find(([t]) => p.tags.includes(t))?.[1] ?? 0) > 0 ? [i] : [];
     });
     if (applies.length === 0) continue;

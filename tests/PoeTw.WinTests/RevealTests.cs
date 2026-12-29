@@ -80,12 +80,12 @@ public sealed class RevealTests : IDisposable
         engine.Toggle();
         await engine.IdleAsync();
         string all = string.Join("\n", log);
-        Assert.True(drawn is { Labels.Length: 5 }, all);
+        Assert.True(drawn is { Labels.Length: 6 }, all);
         string[] texts = [.. drawn!.Labels.Select(l => l.Text!)];
-        // 三個選項、五行文字；階級見 well.json。
-        Assert.True(texts[0].StartsWith("T1｜") && texts[0].EndsWith("｜烏拉曼") && texts[0].Contains("（目前 13）"), all);
-        Assert.True(texts[1].StartsWith("T5｜") && texts[1].Contains("（目前 17）") && texts[2].Contains("（目前 14）"), all);
-        Assert.True(texts[3].StartsWith("T1｜") && texts[3].Contains("（目前 39）") && texts[4].Contains("（目前 35）"), all);
+        // 三個選項、六行文字；階級見 well.json。
+        Assert.True(texts[0].StartsWith("T2｜") && texts[0].Contains("（目前 67）") && texts[1].Contains("（目前 157）"), all);
+        Assert.True(texts[2].StartsWith("T8｜") && texts[2].Contains("（目前 17）") && texts[3].Contains("（目前 17）"), all);
+        Assert.True(texts[4].StartsWith("T1｜") && texts[4].EndsWith("｜阿姆那姆") && texts[4].Contains("（目前 113）") && texts[5].Contains("（目前 21）"), all);
         // 標示由上而下，彼此不重疊，也不蓋住選項的文字（面板置中在 x≈ 選項中心）。
         for (int i = 1; i < drawn.Labels.Length; i++)
             Assert.True(drawn.Labels[i].Bounds.Y >= drawn.Labels[i - 1].Bounds.Y + drawn.Labels[i - 1].Bounds.Height - 1, string.Join("\n", drawn.Labels.Select(l => $"{l.Text} {l.Bounds}")));

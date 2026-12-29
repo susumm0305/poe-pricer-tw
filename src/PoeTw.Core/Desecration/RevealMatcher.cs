@@ -87,13 +87,14 @@ public static class RevealMatcher
     }
 
     // 檢查過每個選項之後重新推定底材：沒讀好的選項會指向錯的底材，讓其他選項的階級看起來只剩一個（上游沒有處理）。
-    // 讀好的選項之間沒有共同底材時，一定有哪裡讀錯了：Shared 為 false，階級都只能算推定。
+    // 褻瀆時就決定了是前綴還是後綴，所以三個選項也同為前綴或同為後綴（真實畫面 9 個面板、27 個選項全部如此）。
+    // 讀好的選項之間沒有共同的底材與前後綴時，一定有哪裡讀錯了：Shared 為 false，階級都只能算推定。
     public static RevealResult Narrow(RevealResult result, ModIndex index)
     {
-        var each = result.Groups.Where(g => g.Clear).Select(g => g.Covers.SelectMany(c => c.Entry.Tiers.Keys).ToHashSet()).ToArray();
-        int[] shared = each.Length == 0 ? [] : [.. each[0].Where(p => each.All(e => e.Contains(p))).Order()];
-        int[] profiles = shared.Length > 0 ? shared : [.. Enumerable.Range(0, index.Table.Profiles.Length)];
-        return result with { Groups = [.. result.Groups.Select(g => g with { Candidates = Candidates(g.Covers, profiles) })], Profiles = profiles, Shared = shared.Length > 0 };
+        var each = result.Groups.Where(g => g.Clear).Select(g => g.Covers.SelectMany(c => c.Entry.Tiers.Keys.Select(p => (Profile: p, c.Entry.Type))).ToHashSet()).ToArray();
+        HashSet<(int Profile, string Type)> shared = each.Length == 0 ? [] : [.. each[0].Where(p => each.All(e => e.Contains(p)))];
+        int[] profiles = shared.Count > 0 ? [.. shared.Select(s => s.Profile).Distinct().Order()] : [.. Enumerable.Range(0, index.Table.Profiles.Length)];
+        return result with { Groups = [.. result.Groups.Select(g => g with { Candidates = Candidates(g.Covers, profiles, shared.Count > 0 ? shared.Contains : null) })], Profiles = profiles, Shared = shared.Count > 0 };
     }
 
     // 逐行比對；自己對不上、與下一行接起來正好是一條詞綴的，是面板太窄造成的折行。
@@ -294,12 +295,13 @@ public static class RevealMatcher
         return best;
     }
 
-    private static RevealCandidate[] Candidates(List<Cover> covers, int[] profiles)
+    // possible：這種底材上可能出現前綴或後綴；null：都可能。
+    private static RevealCandidate[] Candidates(List<Cover> covers, int[] profiles, Func<(int Profile, string Type), bool>? possible = null)
     {
         var found = new List<(string Key, RevealCandidate Candidate)>();
         foreach (var c in covers)
         {
-            int[] tiers = [.. profiles.Where(c.Entry.Tiers.ContainsKey).Select(p => c.Entry.Tiers[p]).Distinct().Order()];
+            int[] tiers = [.. profiles.Where(p => c.Entry.Tiers.ContainsKey(p) && possible?.Invoke((p, c.Entry.Type)) != false).Select(p => c.Entry.Tiers[p]).Distinct().Order()];
             if (tiers.Length == 0)
                 continue; // 這些底材骰不出這條
             string key = $"{tiers[0]}-{tiers[^1]}|{c.Entry.Pool}|{string.Join('+', c.Entry.Gods)}|{string.Join(' ', c.Rows.Select(r => Average(r.Part.Chinese[0].Ranges)))}";
