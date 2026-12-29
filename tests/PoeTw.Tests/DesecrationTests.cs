@@ -93,4 +93,18 @@ public class DesecrationTests
         Assert.True(outcome.Wrong.Count == 0, $"{outcome.Wrong.Count} 項不對\n" + string.Join("\n", outcome.Wrong.Take(12)));
         Assert.True(outcome.Single > outcome.Options * .3, $"單一階級 {outcome.Single}/{outcome.Options}");
     }
+
+    // 傳奇物品自己的詞綴（第一次實機測試遇到的三個選項）：只有一個等級，顯示範圍與「傳奇專屬」，不寫階級。
+    [Fact]
+    public void ModifiersOfAUniqueItemShowTheirRangeWithoutATier()
+    {
+        string[][] options = [["+53精魂", "技能增加8%精魂保留效用"], ["增加43%你所賦予的不潔之力增益效果幅度", "你具有不潔之力"], ["增加10%敵人身上的元素異常狀態持續時間", "增加106%元素傷害"]];
+        var (rows, title, confirm) = ModCheck.Panel(options, true);
+        var result = RevealReader.Judge(rows, new ModIndex(Official.Value, true), title, confirm, out _)!;
+        var words = new RevealText((key, with) => key == "RevealNow" ? $"（{with[0]}）" : key);
+        Assert.Equal(["40–60（53）｜RevealUnique", "6–10%（8）", "28–56%（43）｜RevealUnique", "10–20%（10）｜RevealUnique", "100–160%（106）"],
+            words.Tags(new(result, rows, null, 0, Official.Value, true), null).Select(t => t.Text));
+        // 範圍是負數的詞綴，畫面上是減號。
+        Assert.NotNull(new ModIndex(Official.Value, true).Match("你所詛咒的敵人-7%混沌抗性"));
+    }
 }

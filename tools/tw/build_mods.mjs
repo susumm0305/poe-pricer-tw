@@ -12,8 +12,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-export const FORMAT = 1;
-const GENERATOR = 1;
+export const FORMAT = 2;
+const GENERATOR = 2;
 
 const CHINESE = 'Traditional Chinese';
 // ModDomains：1 裝備、11 珠寶、28 褻瀆。
@@ -36,6 +36,9 @@ const WITHOUT_WEIGHTS = {
   AbyssModBootsUlamanSuffixReducedMovementPenaltyWhileSkilling: 'boots',
   AbyssModGlovesAmanamuSuffixPercentOfLifeLeechInstant: 'gloves',
 };
+// 傳奇物品專屬的褻瀆詞綴（庫勒馬克、監視者、井之心、永恆珠寶）：權重鍵是傳奇自己的標籤，不在任何底材上。
+// 同一種傳奇的前綴、後綴與編號合成一類。只有一個等級，沒有階級可言。
+const uniqueKind = tag => tag.replace(/(_special)?_(prefix|suffix)$|_\d+$/, '');
 const UNUSED = /\[?(DNT|DO NOT USE|UNUSED|WIP)\b|^\s*$|^\.\.\.$/i;
 const HAN = /\p{Script=Han}/u;
 
@@ -159,6 +162,7 @@ function forms(block, values, problems) {
     // 中文的條件通常與英文逐行相同；不同時不能用位置對應。
     if (chinese && chinese.when.join(' ') !== english.when.join(' ')) { problems.add(`中英文條件不同：${block.stats.join(' ')}`); return; }
     const one = ({ text, handlers }) => {
+      if (/\bpassive_hash\b/.test(handlers)) return null; // 顯示的是天賦名稱，不是數值
       const words = handlers.split(/\s+/).filter(Boolean), shown = ranges.map(r => ({ range: r, digits: 0 }));
       for (let w = 0; w < words.length; w++) {
         const handler = HANDLERS[words[w]];
@@ -209,17 +213,24 @@ export function build({ patch, work }) {
   };
   const candidates = [];
   mods.forEach(m => {
-    const type = { 1: 'Prefix', 2: 'Suffix' }[m.GenerationType];
-    if (!type) return;
     const w = weights(m);
+    // 在靈魂之井揭露的詞綴都有 unveiled_mod；map 是換界石，不在本功能的範圍。
+    const special = m.Domain === DOMAIN.desecrated && !m.Id.startsWith('AbyssMod') && m.ImplicitTags.some(t => tags[t] === 'unveiled_mod');
+    const type = { 1: 'Prefix', 2: 'Suffix', ...(special ? { 3: 'Unique' } : {}) }[m.GenerationType];
+    if (!type) return;
     let pool = null, gods = [];
-    if (m.Domain === DOMAIN.item || m.Domain === DOMAIN.jewel) pool = 'normal';
+    if (special) pool = w.some(([t, v]) => v > 0 && t !== 'map') ? 'desecration_unique' : null;
+    else if (m.Domain === DOMAIN.item || m.Domain === DOMAIN.jewel) pool = 'normal';
     else if (m.Domain === DOMAIN.desecrated && m.Id.startsWith('AbyssMod')) {
       gods = godsOf(m, w);
       pool = gods.length > 0 ? 'desecration_exclusive' : m.Id.startsWith('AbyssModJewel') || m.Id.startsWith('AbyssModRadiusJewel') ? 'desecration_exclusive_jewel' : null;
     }
     if (pool && (w.some(([, v]) => v > 0) || WITHOUT_WEIGHTS[m.Id])) candidates.push({ m, type, w, pool, gods });
   });
+
+  // 沒有收錄的褻瀆詞綴類別：遊戲新增一種時要看得到，不能默默漏掉。
+  const included = new Set(candidates.map(c => c.m.Id)), left = {};
+  for (const m of mods) if (m.Domain === DOMAIN.desecrated && !included.has(m.Id)) for (const [t, v] of weights(m)) if (v > 0) left[t] = (left[t] ?? 0) + 1;
 
   // 只有出現在權重裡的標籤會影響詞綴；其他標籤（風格、來源）不同的底材可以視為同一種，減少無意義的歧義。
   const relevant = new Set(candidates.flatMap(c => c.w.map(([t]) => t)));
@@ -230,6 +241,12 @@ export function build({ patch, work }) {
     const category = CATEGORIES[classes[b.ItemClass]], own = [...all].filter(t => relevant.has(t)).sort(), key = `${category}|${own.join(',')}`;
     if (!kinds.has(key)) kinds.set(key, { category, domain: b.ModDomain, tags: own });
     baseKind[b.Name] ??= key;
+  }
+  for (const [t, v] of candidates.filter(c => c.pool === 'desecration_unique').flatMap(c => c.w)) {
+    if (!(v > 0)) continue;
+    const key = `unique|${uniqueKind(t)}`;
+    if (!kinds.has(key)) kinds.set(key, { category: 'unique', domain: DOMAIN.desecrated, tags: [] });
+    if (!kinds.get(key).tags.includes(t)) kinds.get(key).tags = [...kinds.get(key).tags, t].sort();
   }
   const profiles = [...kinds.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, k]) => ({ key, ...k }));
   const indexOf = new Map(profiles.map((p, i) => [p.key, i]));
@@ -279,7 +296,7 @@ export function build({ patch, work }) {
   };
   return {
     format: FORMAT, game: 'poe2', patch, generator: GENERATOR, content: sha256(JSON.stringify(content)), ...content,
-    diagnostics: { problems: [...problems].sort(), hidden: hidden.sort(), statsWithoutText: [...unseen].sort(), untranslated: entries.filter(e => e.parts.some(p => p.forms.some(f => !HAN.test(f.zh)))).map(e => e.id) },
+    diagnostics: { problems: [...problems].sort(), hidden: hidden.sort(), left, statsWithoutText: [...unseen].sort(), untranslated: entries.filter(e => e.parts.some(p => p.forms.some(f => !HAN.test(f.zh)))).map(e => e.id) },
   };
 }
 
@@ -294,6 +311,6 @@ if (process.argv[1] === import.meta.filename) {
   writeFileSync(path.join(values.out, 'desecration-poe2.json'), body);
   const by = Object.groupBy(data.entries, e => e.pool);
   console.log(`褻瀆詞綴 ${data.patch}：${data.entries.length} 條（${Object.entries(by).map(([k, v]) => `${k} ${v.length}`).join('、')}），底材 ${Object.keys(data.bases).length}（${data.profiles.length} 類），${Buffer.byteLength(body)} 位元組`);
-  console.log(`沒有譯文 ${data.diagnostics.untranslated.length}；沒有顯示文字 ${data.diagnostics.hidden.length}；待查 ${data.diagnostics.problems.length}`);
+  console.log(`沒有譯文 ${data.diagnostics.untranslated.length}；沒有顯示文字 ${data.diagnostics.hidden.length}；待查 ${data.diagnostics.problems.length}；沒有收錄的類別 ${JSON.stringify(data.diagnostics.left)}`);
   for (const p of data.diagnostics.problems.slice(0, 20)) console.log(`  ${p}`);
 }

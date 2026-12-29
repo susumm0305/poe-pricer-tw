@@ -81,7 +81,7 @@ for (const [name, change] of [
   ['刪除的詞綴太多', d => { d.entries = d.entries.filter((e, i) => e.pool !== 'desecration_exclusive' || i % 2); }],
   ['範圍與文字的數目不符', d => { d.entries[9].parts[0].forms[0].ranges = []; d.entries[9].parts[0].forms[0].zh = '+#最大生命'; }],
   ['有看不懂的數值格式', d => { d.diagnostics.problems = ['不認得的數值格式 divide_by_seven']; }],
-  ['格式改變', d => { d.format = 2; }],
+  ['格式改變', d => { d.format = 99; }],
 ])
   test(`${name}：即使手動接受也不發佈`, () => {
     const c = channel({ patch: '1.1.0', change }), r = c.check('--accept');

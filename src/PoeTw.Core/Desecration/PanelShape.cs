@@ -24,13 +24,13 @@ public record TextRow(string Text, double X, double Y, double Width, double Heig
     }
 }
 
-// 一行詞綴文字與它的比對結果。Merged：由折行的兩行接成。
-public sealed record ModRow(string Text, double X, double Y, double Width, double Height, LineMatch? Match, bool Merged = false) : TextRow(Text, X, Y, Width, Height)
+// 一行詞綴文字與它的比對結果。Lines：由折行的幾行接成（上游只接兩行；英文最長的詞綴會折成三行）。
+public sealed record ModRow(string Text, double X, double Y, double Width, double Height, LineMatch? Match, int Lines = 1) : TextRow(Text, X, Y, Width, Height)
 {
-    public double LineHeight => Merged ? Height / 2 : Height;
-    // 折行的兩行：靠近對方的那一行的中心。
-    public double Top(double height) => Merged ? Y + height / 2 : CentreY;
-    public double End(double height) => Merged ? Bottom - height / 2 : CentreY;
+    public double LineHeight => Height / Lines;
+    // 折行的詞綴：最上面與最下面那一行的中心。
+    public double Top(double height) => Lines > 1 ? Y + height / 2 : CentreY;
+    public double End(double height) => Lines > 1 ? Bottom - height / 2 : CentreY;
 }
 
 public enum PanelVeto

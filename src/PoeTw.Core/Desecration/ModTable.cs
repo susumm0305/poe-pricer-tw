@@ -8,6 +8,7 @@ public enum ModPool
     Normal, // 一般詞綴池（褻瀆也可能骰出）
     Exclusive, // 烏拉曼、阿姆那姆、柯戈專屬
     Jewel, // 深淵珠寶專屬
+    Unique, // 某一種傳奇物品專屬；只有一個等級，沒有階級
 }
 
 // 一種顯示寫法。Ranges：每個 # 的範圍（絕對值）；null：資料沒有範圍，不能用數值判斷。
@@ -28,7 +29,7 @@ public sealed record BaseProfile(string Category, string[] Tags);
 // 褻瀆詞綴表。由 tools/tw/build_mods.mjs 從官方遊戲資料產生；也讀得懂上游（ExileAppraiser schema 1、2）的格式，用來對照。
 public sealed class ModTable
 {
-    public const int Format = 1;
+    public const int Format = 2;
     public const string FileName = "desecration-poe2.json";
 
     public required string Patch { get; init; }
@@ -103,5 +104,5 @@ public sealed class ModTable
     }
 
     private static string[] Strings(JsonNode? n) => n is JsonArray a ? [.. a.Select(x => (string)x!)] : [];
-    private static ModPool Pool(string s) => s switch { "normal" => ModPool.Normal, "desecration_exclusive" => ModPool.Exclusive, "desecration_exclusive_jewel" => ModPool.Jewel, _ => throw new InvalidDataException($"不認得的詞綴池 {s}") };
+    private static ModPool Pool(string s) => s switch { "normal" => ModPool.Normal, "desecration_exclusive" => ModPool.Exclusive, "desecration_exclusive_jewel" => ModPool.Jewel, "desecration_unique" => ModPool.Unique, _ => throw new InvalidDataException($"不認得的詞綴池 {s}") };
 }
