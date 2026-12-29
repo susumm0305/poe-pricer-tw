@@ -2,7 +2,7 @@
 
 各版本的安裝檔在 [Releases](https://github.com/susumm0305/poe-pricer-tw/releases)。驗證狀態見 [docs/tw/STATUS.md](docs/tw/STATUS.md)。原作者的更新紀錄在下方。
 
-## 0.1.0-beta6
+## 0.1.0-beta6 — 2026-12-29
 
 - 褻瀆三選一支援傳奇物品自己的詞綴（庫勒馬克、監視者、井之心、永恆珠寶），顯示完整範圍與「傳奇專屬」。先前會顯示「階級未確認」。
 - 英文折成三行的詞綴也能辨識。
