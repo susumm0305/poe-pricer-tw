@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using PoeTw.Core.Names;
 
@@ -20,10 +19,7 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
     // 換上新版或還原之後。
     public event Action<GameId>? Changed;
 
-    private string Active(GameId game) => Path.Combine(folder, $"names-{game.Code()}.json");
-    private string Previous(GameId game) => Path.Combine(folder, $"names-{game.Code()}.previous.json");
-    private string Shipped(GameId game) => Path.Combine(shipped, $"names-{game.Code()}.json");
-    private string Note(string file) => file + ".info";
+    private VersionedFile File(GameId game) => new(shipped, folder, $"names-{game.Code()}");
 
     // 使用中的資料；下載的那份損壞或比隨程式安裝的舊時，用隨程式安裝的。
     public NameData Load(GameId game)
@@ -34,12 +30,13 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
 
     private NameData Read(GameId game)
     {
-        var own = NameData.Load(Shipped(game));
-        if (!File.Exists(Active(game)))
+        var file = File(game);
+        var own = NameData.Load(file.Shipped);
+        if (!file.Updated)
             return own;
         try
         {
-            var active = NameData.Load(Active(game));
+            var active = NameData.Load(file.Active);
             if (active.Ids.Count == 0)
                 active.Ids = own.Ids;
             return active.Game == game && Compare(active.Patch, own.Patch) >= 0 ? active : own;
@@ -51,18 +48,14 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
         }
     }
 
-    public bool CanRollBack(GameId game) => File.Exists(Previous(game));
+    public bool CanRollBack(GameId game) => File(game).CanRollBack;
 
     public bool RollBack(GameId game)
     {
         lock (gate)
         {
-            if (!CanRollBack(game))
+            if (!File(game).RollBack())
                 return false;
-            // 被放棄的版本記下雜湊值，下次更新不再換上同一份。
-            var rejected = Hash(File.ReadAllBytes(Active(game)));
-            File.Move(Previous(game), Active(game), overwrite: true);
-            File.WriteAllText(Note(Active(game)), rejected);
             loaded.Remove(game);
         }
         Changed?.Invoke(game);
@@ -82,8 +75,7 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
                 continue;
             string patch = (string)entry["patch"]!, sha = (string)entry["sha256"]!;
             var current = Load(game);
-            var file = File.Exists(Active(game)) ? Active(game) : Shipped(game);
-            if (Compare(patch, current.Patch) < 0 || Hash(File.ReadAllBytes(file)) == sha || Rejected(game) == sha)
+            if (Compare(patch, current.Patch) < 0 || File(game).Known(sha))
                 continue;
             var body = await http.GetByteArrayAsync(Channel + $"names-{game.Code()}.json", cancel);
             Install(game, body, sha, current);
@@ -93,12 +85,10 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
         return updated;
     }
 
-    private string? Rejected(GameId game) => File.Exists(Note(Active(game))) ? File.ReadAllText(Note(Active(game))).Trim() : null;
-
     // 核對通過才換上；current：現有資料，用來擋下明顯殘缺的新資料。
     public void Install(GameId game, byte[] body, string sha, NameData current)
     {
-        if (Hash(body) != sha)
+        if (VersionedFile.Hash(body) != sha)
             throw new InvalidDataException($"{game.Shown()} 名稱資料的雜湊值不符");
         var data = NameData.Parse(System.Text.Encoding.UTF8.GetString(body));
         if (data.Game != game)
@@ -107,17 +97,11 @@ public sealed class DataStore(string shipped, string folder, Action<string>? log
             throw new InvalidDataException($"{game.Shown()} 名稱資料比現有的少了一成以上，不採用");
         lock (gate)
         {
-            Directory.CreateDirectory(folder);
-            var part = Active(game) + ".part";
-            File.WriteAllBytes(part, body);
-            File.Copy(File.Exists(Active(game)) ? Active(game) : Shipped(game), Previous(game), overwrite: true);
-            File.Move(part, Active(game), overwrite: true);
+            File(game).Replace(body);
             loaded.Remove(game);
         }
         Changed?.Invoke(game);
     }
-
-    private static string Hash(byte[] body) => Convert.ToHexStringLower(SHA256.HashData(body));
 
     // 版本號逐段比較："3.30.0.10" 比 "3.30.0.9.2" 新。
     public static int Compare(string a, string b)

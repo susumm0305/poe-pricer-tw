@@ -1,0 +1,79 @@
+{
+ "note": "參考專案公開的真實遊戲截圖（MIT）。只在測試時下載，不放進本專案；shown 是逐行對照圖片核對過的標示（開發時由 AI 核對，不是使用者的實機驗收）。",
+ "base": "https://raw.githubusercontent.com/Hsiung-Shao/exile-appraiser/514a6400c744d3c3ce0f1b2cc5c641b7d59f7c2c/poe2/test/desecration/fixtures/ocr/",
+ "pictures": [
+  {
+   "file": "tooltip-gloves-advanced-01.png",
+   "sha256": "df6d7130c179b835a1ad3403583c4b084abcd3b5355e8e3c4d0d33b934fcaf68",
+   "language": "zh-Hant",
+   "shown": []
+  },
+  {
+   "file": "well-of-souls-body-armour-01.webp",
+   "sha256": "94206e937f47e8b8ba5714f8e76a6e7ddd614d673a30650cf609a325993891f2",
+   "language": "zh-Hant",
+   "shown": [
+    "T4｜86–102（目前 86）｜一般",
+    "79–94（目前 79）",
+    "T4｜21–26%（目前 25）｜一般",
+    "20–25（目前 21）",
+    "T4｜17–23（目前 17）｜一般",
+    "15–21（目前 20）",
+    "21–26%（目前 23）"
+   ]
+  },
+  {
+   "file": "well-of-souls-fullscreen-02.webp",
+   "sha256": "3883e4d48c1bbea5209be8861deb762817f393bcb1636736d37331c87bfc952d",
+   "language": "zh-Hant",
+   "shown": [
+    "T3／T4｜68–79%（目前 71）｜一般（推定）",
+    "T2–T6｜47–71（目前 60）｜一般（推定）",
+    "42–64（目前 59）",
+    "T9–T13｜10–19（目前 16）｜一般（推定）"
+   ]
+  },
+  {
+   "file": "well-of-souls-fullscreen-03.webp",
+   "sha256": "a2781da2ffc3eb2696ebcba6bd0719f339ec3f18128228e8d420da2b8d7facfd",
+   "language": "zh-Hant",
+   "shown": [
+    "T3｜46–50%（目前 49）｜一般",
+    "T1｜6–12%（目前 10）｜阿姆那姆",
+    "T1｜9–15（目前 11）｜烏拉曼"
+   ]
+  },
+  {
+   "file": "well-of-souls-helmet-05.png",
+   "sha256": "6d0ee8b170490cba6c34f15b0279a6b34ee48943f1223c81a50aef185b398e21",
+   "language": "zh-Hant",
+   "shown": [
+    "T5｜14–20%（目前 15）｜一般",
+    "11–19（目前 19）",
+    "T5｜31–35（目前 34）｜一般",
+    "T6｜6–13%（目前 8）｜一般",
+    "6–8（目前 6）"
+   ]
+  },
+  {
+   "file": "well-of-souls-weapon-06.png",
+   "sha256": "7a7de0f5239a361b1fec7629995685afdce4d12f80e82a42144110c1abb5e21f",
+   "language": "zh-Hant",
+   "shown": [
+    "T1｜15–20%（目前 15）｜烏拉曼",
+    "T1｜9–9.9%（目前 9.24）｜一般",
+    "T1／T4｜17–19%（目前 19）｜一般（推定）"
+   ]
+  },
+  {
+   "file": "well-of-souls-weapon-en-04.png",
+   "sha256": "280c345adda80d7f695d943b9af3362d3da90c44fce839196f89bbcef47e5ccd",
+   "language": "en",
+   "shown": [
+    "階級未確認｜有一行文字認不出來",
+    "階級未確認｜有一行文字認不出來",
+    "T3｜21–32 至 36–54（目前 23、54）｜一般"
+   ]
+  }
+ ]
+}

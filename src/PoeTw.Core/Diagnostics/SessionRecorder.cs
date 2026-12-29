@@ -108,6 +108,27 @@ public sealed class SessionRecorder : IDisposable
         Write("panel", new JsonObject { ["name"] = name, ["prices"] = prices, ["unknown"] = unknown, ["description"] = description, ["frame"] = bgr is null ? null : Picture(bgr, TimeSpan.FromSeconds(6), mask: false) });
     }
 
+    // 靈魂之井的三選一。report：資料版本、原文、候選與沒有確認的原因（Reveal.Report）。
+    // 畫面照樣塗黑聊天與隊伍，只留下面板本身，離線才能重讀。
+    public void Desecration(JsonObject report, Mat bgr)
+    {
+        summary.Seen("褻瀆三選一（POE2）");
+        var data = report.DeepClone().AsObject();
+        Rect panel = default;
+        foreach (var box in data["options"]!.AsArray().Select(o => o!["box"]!.AsArray()))
+        {
+            var r = new Rect((int)box[0]!, (int)box[1]!, (int)box[2]!, (int)box[3]!);
+            panel = panel == default ? r : panel | r;
+        }
+        // 標題在選項上方約 20 個字高處，按鈕在下方。
+        int em = Math.Max(12, (int)(data["options"]!.AsArray().Min(o => (int)o!["box"]![3]! / (double)Math.Max(1, o["rows"]!.AsArray().Count)))) ;
+        // 左右只到面板的框（半寬約 14 個字），外面可能是聊天。
+        int half = Math.Min(Math.Max(panel.Width / 2 + em, em * 8), em * 14);
+        panel = new Rect(panel.X + panel.Width / 2 - half, panel.Y - em * 24, half * 2, panel.Height + em * 28 + em / 2) & new Rect(0, 0, bgr.Width, bgr.Height);
+        (data["width"], data["height"], data["frame"]) = (bgr.Width, bgr.Height, Picture(bgr, TimeSpan.FromSeconds(2), keep: panel));
+        Write("desecration", data);
+    }
+
     // 使用者按下「回報問題」：無論間隔都存下畫面。
     public void Problem(Mat? bgr)
     {
@@ -160,7 +181,8 @@ public sealed class SessionRecorder : IDisposable
     }
 
     // mask：整張畫面時塗黑聊天與隊伍區域；只存面板那一塊時不需要。
-    private string? Picture(Mat bgr, TimeSpan apart, bool mask = true)
+    // keep：塗黑範圍內仍要保留的面板。
+    private string? Picture(Mat bgr, TimeSpan apart, bool mask = true, Rect? keep = null)
     {
         var now = time.GetUtcNow();
         lock (gate)
@@ -171,6 +193,12 @@ public sealed class SessionRecorder : IDisposable
             var copy = bgr.Clone();
             foreach (var m in mask ? Masked : [])
                 Cv2.Rectangle(copy, new Rect((int)(m.X * copy.Width), (int)(m.Y * copy.Height), (int)(m.Width * copy.Width), (int)(m.Height * copy.Height)), Scalar.Black, -1);
+            if (keep is { Width: > 0, Height: > 0 } panel)
+            {
+                using var from = new Mat(bgr, panel);
+                using var to = new Mat(copy, panel);
+                from.CopyTo(to);
+            }
             if (!pictures.TryAdd((Path.Combine(Folder, name), copy)))
             {
                 copy.Dispose();

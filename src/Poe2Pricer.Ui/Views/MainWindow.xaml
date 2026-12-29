@@ -323,6 +323,10 @@
                 <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipHover}"/>
               </StackPanel>
               <StackPanel Style="{StaticResource Row}">
+                <CheckBox Content="{views:Text SwitchDesecration}" IsChecked="{Binding Desecration}" Style="{StaticResource Check}"/>
+                <ContentControl Style="{StaticResource InfoIcon}" ToolTip="{views:Text TipDesecration}"/>
+              </StackPanel>
+              <StackPanel Style="{StaticResource Row}">
                 <TextBlock Text="{views:Text ToolMinimum}" Style="{StaticResource RowCaption}"/>
                 <TextBox Width="70" Text="{Binding Minimum, UpdateSourceTrigger=PropertyChanged, Delay=600}" views:Field.Invalid="{Binding MinimumInvalid}" Style="{StaticResource Input}"/>
                 <ComboBox Width="130" Margin="8,0,0,0" ItemsSource="{Binding Units}" SelectedItem="{Binding UnitChosen}"/>

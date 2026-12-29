@@ -39,6 +39,7 @@
     <None Include="../../data/catalog/**" LinkBase="data/catalog" CopyToOutputDirectory="PreserveNewest" />
     <!-- 繁中版：兩款遊戲的官方中英名稱、辨識模型（tools/tw/fetch_models.py 下載）、授權。 -->
     <None Include="../../data/tw/names-*.json" LinkBase="data/tw" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../data/tw/desecration-poe2.json" LinkBase="data/tw" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/ocr/**" LinkBase="data/ocr" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../LICENSE;../../THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)microsoft.ml.onnxruntime/1.32.0/ThirdPartyNotices.txt" Link="licenses/onnxruntime-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />

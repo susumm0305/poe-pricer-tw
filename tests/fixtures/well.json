@@ -1,0 +1,32 @@
+{
+ "game": "poe2",
+ "well": {
+  "chinese": true,
+  "profile": 41,
+  "options": [
+   {
+    "id": "AbyssModArmourJewelleryUlamanSuffixStrengthAndDexterity",
+    "tier": 1,
+    "texts": [
+     "+13點力量與敏捷"
+    ]
+   },
+   {
+    "id": "LocalIncreasedArmourAndEnergyShieldAndMana2",
+    "tier": 5,
+    "texts": [
+     "增加17%護甲值和能量護盾",
+     "+14最大魔力"
+    ]
+   },
+   {
+    "id": "LocalIncreasedArmourAndEnergyShieldAndMana6",
+    "tier": 1,
+    "texts": [
+     "增加39%護甲值和能量護盾",
+     "+35最大魔力"
+    ]
+   }
+  ]
+ }
+}

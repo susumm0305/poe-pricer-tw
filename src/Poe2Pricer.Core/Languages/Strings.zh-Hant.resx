@@ -1156,4 +1156,71 @@ Path of Exile 官方開發者文件（pathofexile.com/developer/docs）規定：
   <data name="ReasonBelowMinimum" xml:space="preserve">
     <value>低於最低顯示價值</value>
   </data>
+  <data name="SwitchDesecration" xml:space="preserve">
+    <value>褻瀆三選一階級（POE2）</value>
+  </data>
+  <data name="TipDesecration" xml:space="preserve">
+    <value>打開靈魂之井時按快速鍵，在每個選項旁顯示推定的階級、數值範圍與來源（一般、烏拉曼、阿姆那姆、柯戈、深淵珠寶）。
+階級由文字與數值推定，不是遊戲提供的。有幾種可能時全部列出；文字沒有讀清楚時會直接說明，不會猜。</value>
+  </data>
+  <data name="RevealUnconfirmed" xml:space="preserve">
+    <value>階級未確認</value>
+  </data>
+  <data name="RevealNoData" xml:space="preserve">
+    <value>詞綴資料與遊戲版本不符</value>
+  </data>
+  <data name="RevealNumberMissing" xml:space="preserve">
+    <value>數字沒有讀到</value>
+  </data>
+  <data name="RevealLineUnread" xml:space="preserve">
+    <value>有一行文字認不出來</value>
+  </data>
+  <data name="RevealOutOfRange" xml:space="preserve">
+    <value>數值不在已知範圍</value>
+  </data>
+  <data name="RevealTooMany" xml:space="preserve">
+    <value>有 {0} 種可能的詞綴</value>
+  </data>
+  <data name="RevealGuess" xml:space="preserve">
+    <value>（推定）</value>
+  </data>
+  <data name="RevealOr" xml:space="preserve">
+    <value>或</value>
+  </data>
+  <data name="RevealTo" xml:space="preserve">
+    <value> 至 </value>
+  </data>
+  <data name="RevealNow" xml:space="preserve">
+    <value>（目前 {0}）</value>
+  </data>
+  <data name="RevealNormal" xml:space="preserve">
+    <value>一般</value>
+  </data>
+  <data name="RevealJewel" xml:space="preserve">
+    <value>深淵珠寶</value>
+  </data>
+  <data name="RevealGod_ulaman" xml:space="preserve">
+    <value>烏拉曼</value>
+  </data>
+  <data name="RevealGod_amanamu" xml:space="preserve">
+    <value>阿姆那姆</value>
+  </data>
+  <data name="RevealGod_kurgal" xml:space="preserve">
+    <value>柯戈</value>
+  </data>
+  <data name="RevealShown" xml:space="preserve">
+    <value>褻瀆：已讀取 {0} 個選項，階級為推定</value>
+  </data>
+  <data name="RevealDataOld" xml:space="preserve">
+    <value>褻瀆：不顯示階級，{0}</value>
+  </data>
+  <data name="ToolMods" xml:space="preserve">
+    <value>褻瀆詞綴 {0}</value>
+  </data>
+  <data name="RevealLineLost" xml:space="preserve">
+    <value>可能漏讀一行</value>
+  </data>
+  <data name="RevealNumberUnsure" xml:space="preserve">
+    <value>數字讀不清楚</value>
+  </data>
 </root>

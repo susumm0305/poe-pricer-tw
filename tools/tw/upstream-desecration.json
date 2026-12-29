@@ -1,0 +1,13 @@
+{
+  "repository": "Hsiung-Shao/exile-appraiser",
+  "commit": "514a6400c744d3c3ce0f1b2cc5c641b7d59f7c2c",
+  "version": "0.9.9",
+  "files": {
+    "poe2/src/desecration/ocr-text.ts": "cd5c60a564bf757d3eeeeb3f879496762e3c94b8",
+    "poe2/src/desecration/ocr-match.ts": "8ef9d665d45b3c683c06f90e3cac7e2904b3213b",
+    "poe2/src/desecration/panel-veto.ts": "531463b1b58c63774eef67d797b6a4f9dcd327eb",
+    "poe2/src/desecration/types.ts": "11a927620089faea69d0227974be4810eb557e1c",
+    "poe2/src/parser/stat-value-re.ts": "a7df4f0eafb789493e2d7bac566b0e2c0f1af0ae",
+    "scripts/build-desecration-tiers.mjs": "f2979f4ed0a51a27c93f4ebf1c12ccd355de5847"
+  }
+}

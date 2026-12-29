@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json.Nodes;
 using OpenCvSharp;
 using PoeTw.Core;
+using PoeTw.Core.Desecration;
 using PoeTw.Core.Diagnostics;
 using PoeTw.Core.Ground;
 
@@ -24,8 +25,8 @@ public static class SessionReplay
         return folder;
     }
 
-    private static IEnumerable<JsonNode> Frames(string folder) =>
-        File.ReadLines(Path.Combine(folder, "events.jsonl")).Select(l => JsonNode.Parse(l)!).Where(e => (string?)e["kind"] == "ground" && (string?)e["frame"] is { } f && File.Exists(Path.Combine(folder, f)));
+    private static IEnumerable<JsonNode> Frames(string folder, string kind = "ground") =>
+        File.ReadLines(Path.Combine(folder, "events.jsonl")).Select(l => JsonNode.Parse(l)!).Where(e => (string?)e["kind"] == kind && (string?)e["frame"] is { } f && File.Exists(Path.Combine(folder, f)));
 
     public static JsonObject Compare(string path, Func<GameId, bool, GroundReader> readers, int height)
     {
@@ -64,6 +65,54 @@ public static class SessionReplay
         }
         Console.WriteLine($"畫面 {frames} 張：相同 {same}、改變 {changed}、不再辨識 {lost}、新辨識 {gained}；耗時中位數 {Score.Percentile(before, .5):0} → {Score.Percentile(after, .5):0} ms（當時的電腦與現在不同時不可比較）");
         return new() { ["frames"] = frames, ["same"] = same, ["changed"] = changed, ["lost"] = lost, ["gained"] = gained };
+    }
+
+    // 褻瀆三選一：重讀面板，逐個選項比較文字、候選階級與沒有確認的原因。
+    // 當時沒認出面板的畫面只會留在地面標籤的紀錄裡，所以也看一遍。
+    public static JsonObject CompareReveals(string path, Func<GameId, bool, GroundReader> readers, RevealReader reveal, ModTable table, int height)
+    {
+        string folder = Open(path);
+        int same = 0, changed = 0, lost = 0, gained = 0, panels = 0;
+        Reveal? Now(JsonNode e)
+        {
+            using var image = Cv2.ImRead(Path.Combine(folder, (string)e["frame"]!));
+            bool chinese = (string)e["language"]! != "en";
+            return reveal.Read(image, readers(GameId.Poe2, chinese).Read(image, height).Lines, chinese, () => table);
+        }
+        static string[] Options(JsonNode report) => [.. report["options"]!.AsArray().Select(o =>
+        {
+            string why = string.Concat(new[] { ("partial", "，有一行認不出"), ("numberMissing", "，漏數字"), ("shifted", "，漏了一行"), ("unsure", "，數字不確定") }.Where(f => (bool?)o![f.Item1] == true).Select(f => f.Item2));
+            string tiers = string.Join("；", o!["candidates"]!.AsArray().Select(c => $"T{string.Join('/', c!["tiers"]!.AsArray())} {c["pool"]} {c["gods"]} {string.Join(", ", c["ranges"]!.AsArray())}".Replace("  ", " ")));
+            return $"{string.Join(" / ", o["rows"]!.AsArray().Select(r => (string)r!["text"]!))} → {(tiers.Length > 0 ? tiers : "沒有候選")}{why}";
+        })];
+        foreach (var e in Frames(folder, "desecration"))
+        {
+            panels++;
+            if ((string?)e["dataContent"] != table.Content)
+                Console.WriteLine($"{e["frame"]} 當時的詞綴表是 {e["dataPatch"]}，現在用 {table.Patch}，階級可能因此不同");
+            string[] before = Options(e), after = Now(e) is { } found ? Options(found.Report(null, [])) : [];
+            for (int i = 0; i < Math.Max(before.Length, after.Length); i++)
+            {
+                string? was = before.ElementAtOrDefault(i), now = after.ElementAtOrDefault(i);
+                if (was == now)
+                {
+                    same++;
+                    continue;
+                }
+                if (now is null) lost++; else if (was is null) gained++; else changed++;
+                Console.WriteLine($"{e["frame"]} 選項 {i + 1} {(now is null ? "不再辨識" : was is null ? "新辨識" : "結果改變")}：\n  當時 {was ?? "—"}\n  現在 {now ?? "—"}");
+            }
+        }
+        foreach (var e in Frames(folder).Where(e => (string)e["game"]! == "poe2"))
+            if (Now(e) is { } found)
+            {
+                gained += found.Result.Groups.Length;
+                Console.WriteLine($"{e["frame"]} 當時沒認出褻瀆面板，現在讀到：\n  {string.Join("\n  ", Options(found.Report(null, [])))}");
+            }
+            else if (reveal.Missed is { } missed)
+                Console.WriteLine($"{e["frame"]} 有靈魂之井的標題或按鈕，但沒有讀到選項（{missed.Veto?.ToString() ?? "認得的行太少"}）：{string.Join(" | ", missed.Rows.Select(r => r.Text))}，另有 {missed.Unknown} 行");
+        Console.WriteLine($"褻瀆面板 {panels} 張：選項相同 {same}、改變 {changed}、不再辨識 {lost}、新辨識 {gained}");
+        return new() { ["panels"] = panels, ["same"] = same, ["changed"] = changed, ["lost"] = lost, ["gained"] = gained };
     }
 
     // 保存的畫面塗黑了聊天與隊伍區域：碰到塗黑處的標籤當時是完整的，現在不是，不能比較。

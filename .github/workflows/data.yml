@@ -1,15 +1,20 @@
 name: Data
 
-# 定期檢查兩款遊戲的版本，重建官方中英名稱資料並放到「data」這個預先發行版；程式從那裡更新名稱，與程式更新分開。
+# 定期檢查兩款遊戲的版本，重建官方中英名稱資料與 POE2 褻瀆詞綴表，並放到「data」這個預先發行版；程式從那裡更新名稱，與程式更新分開。
 # 建置時的檢查不通過就不發佈，已發佈的舊版資料保持有效。排程只在預設分支生效；開發分支推送時只試跑、不發佈。
 
 on:
   schedule:
     - cron: '23 */6 * * *'
   workflow_dispatch:
+    inputs:
+      accept:
+        description: '褻瀆詞綴表：沒有獨立來源可以佐證時仍然接受（自我檢查與辨識回歸測試仍要通過）'
+        type: boolean
+        default: false
   push:
     branches: ['claude/**']
-    paths: ['tools/tw/build_data.mjs', 'tools/tw/export_panels.mjs', 'tools/tw/panel_texts.py', 'tools/tw/package-lock.json', '.github/workflows/data.yml']
+    paths: ['tools/tw/build_data.mjs', 'tools/tw/build_mods.mjs', 'tools/tw/check_mods.mjs', 'tools/tw/export_panels.mjs', 'tools/tw/panel_texts.py', 'tools/tw/package-lock.json', '.github/workflows/data.yml']
 
 permissions:
   contents: write
@@ -33,6 +38,7 @@ jobs:
           mkdir -p out
           gh release download data --dir out --clobber || cp data/tw/manifest.json data/tw/names-*.json out/
           cp out/manifest.json before.json
+          mkdir -p before && cp out/desecration-poe2.json before/ 2>/dev/null || echo '頻道上還沒有褻瀆詞綴表'
       - name: Build
         id: build
         run: |
@@ -55,6 +61,39 @@ jobs:
           node tools/tw/export_panels.mjs "$patch" "$PWD/.cache/panels" > /dev/null
           python3 tools/tw/panel_texts.py .cache/panels
           git diff --stat --exit-code data/tw/panels-poe2.json || echo "- ⚠️ POE2 面板文字與遊戲 $patch 不同，需要更新 data/tw/panels-poe2.json" >> "$GITHUB_STEP_SUMMARY"
+      # 褻瀆詞綴表：從同一版遊戲資料產生 → 內容有變時跑辨識回歸測試 → 自我檢查並對照 PoB2 與 ExileAppraiser。
+      # 沒有通過時檔案保持上一版，manifest 說明目前的遊戲版本沒有可用資料；下次排程自動重試。
+      - name: Desecration table
+        id: mods
+        run: |
+          patch=$(python3 -c "import json; print(json.load(open('out/manifest.json'))['games']['poe2']['patch'])")
+          reason=
+          node tools/tw/build_mods.mjs --patch "$patch" --out out --cache .cache 2>&1 | tee mods.log
+          [ "${PIPESTATUS[0]}" = 0 ] || { reason=$(grep -m1 -E 'Error|錯誤' mods.log | cut -c1-160 || true); reason=${reason:-產生程式沒有完成}; }
+          content() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['content'])" "$1" 2>/dev/null || true; }
+          echo "patch=$patch" >> "$GITHUB_OUTPUT"
+          echo "reason=$reason" >> "$GITHUB_OUTPUT"
+          [ -n "$reason" ] || [ "$(content out/desecration-poe2.json)" = "$(content before/desecration-poe2.json)" ] || echo "changed=1" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        if: steps.mods.outputs.changed == '1'
+        with:
+          global-json-file: global.json
+      - name: Recognition check
+        id: recognition
+        if: steps.mods.outputs.changed == '1'
+        continue-on-error: true
+        run: dotnet run --project src/PoeTw.Replay -c Release -- mods "$PWD/out/desecration-poe2.json" | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+      - name: Desecration verdict
+        id: verdict
+        env:
+          PATCH: ${{ steps.mods.outputs.patch }}
+          REASON: ${{ steps.recognition.outcome == 'failure' && '辨識回歸測試沒有通過' || steps.mods.outputs.reason }}
+          ACCEPT: ${{ inputs.accept && '--accept' || '' }}
+        run: |
+          code=0
+          node tools/tw/check_mods.mjs --out out --before before --patch "$PATCH" --summary "$GITHUB_STEP_SUMMARY" $ACCEPT ${REASON:+--failed "$REASON"} || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ $code = 0 ] || [ $code = 3 ]
       - name: Publish
         if: github.event_name != 'push'
         run: |
@@ -62,7 +101,10 @@ jobs:
           gh release view data > /dev/null 2>&1 || gh release create data --prerelease --target "$GITHUB_SHA" --title "名稱資料（自動更新）" --notes "兩款遊戲的官方中英名稱，由 GitHub Actions 自動更新，供程式下載。這不是程式的安裝檔。"
           # 先放名稱、最後放 manifest：程式以 manifest 的雜湊核對，中途下載到的不一致會被拒絕並保留舊版。
           gh release upload data out/names-*.json --clobber
+          [ ! -f out/desecration-poe2.json ] || gh release upload data out/desecration-poe2.json --clobber
           gh release upload data out/manifest.json --clobber
       - name: Result
-        if: steps.build.outputs.failed == '1'
-        run: exit 1
+        if: steps.build.outputs.failed == '1' || steps.verdict.outputs.code != '0'
+        run: |
+          echo '::error::有資料沒有通過，已發佈的版本不受影響。詳見這次執行的摘要'
+          exit 1

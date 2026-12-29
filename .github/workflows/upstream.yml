@@ -85,3 +85,27 @@ jobs:
           else
             echo "::error::$title：$RESULT。詳見這次執行的摘要"; exit 1
           fi
+
+  # 褻瀆辨識移植自 ExileAppraiser：它的辨識程式或資料格式改動時只回報，由人確認後再同步。
+  desecration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Watch
+        run: |
+          code=0
+          node tools/tw/watch_desecration.mjs > body.md || code=$?
+          cat body.md
+          [ $code = 0 ] && exit 0
+          [ $code = 2 ] || exit $code
+          { echo '## ExileAppraiser 的褻瀆辨識有改動'; cat body.md; } >> "$GITHUB_STEP_SUMMARY"
+          title="ExileAppraiser 褻瀆辨識：$(head -1 body.md | grep -oE '[0-9a-f]{40}' | cut -c1-9)"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" = true ]; then
+            known=$(gh issue list --state all --search "$title in:title" --json title --jq "[.[]|select(.title==\"$title\")]|length")
+            [ "$known" -gt 0 ] || gh issue create --title "$title" --body-file body.md
+          else
+            echo "::error::$title。詳見這次執行的摘要"; exit 1
+          fi

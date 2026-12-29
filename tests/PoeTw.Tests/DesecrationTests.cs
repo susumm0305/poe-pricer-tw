@@ -1,0 +1,96 @@
+using System.IO.Compression;
+using System.Text.Json.Nodes;
+using PoeTw.Core.Desecration;
+using PoeTw.Replay;
+using Xunit;
+
+namespace PoeTw.Tests;
+
+public class DesecrationTests
+{
+    private static string Root([System.Runtime.CompilerServices.CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
+
+    private static JsonNode Gz(string name)
+    {
+        using var stream = new GZipStream(File.OpenRead(Path.Combine(Root(), "tests/fixtures/desecration", name)), CompressionMode.Decompress);
+        return JsonNode.Parse(stream)!;
+    }
+
+    // 上游（ExileAppraiser 0.9.9）自己的測試與 600 個隨機面板，錄下每次呼叫的輸入與輸出；在同一份資料上結果要完全相同。
+    private static readonly Lazy<(ModIndex Chinese, ModIndex English, JsonNode Calls)> Upstream = new(() =>
+    {
+        var table = ModTable.FromUpstream(Gz("upstream-tiers.json.gz"));
+        return (new(table, true, fold: false), new(table, false, fold: false), Gz("upstream-calls.json.gz"));
+    });
+
+    [Fact]
+    public void LinesAreMatchedAsUpstreamDoes()
+    {
+        var (chinese, english, calls) = Upstream.Value;
+        var wrong = new List<string>();
+        foreach (var call in calls["lines"]!.AsArray())
+        {
+            string text = (string)call!["text"]!;
+            var match = ((string)call["lang"]! == "zh" ? chinese : english).Match(text);
+            string mine = match is null ? "null" : $"{match.Normalized}|{match.Skeleton}|{string.Join(',', match.Numbers)}|{string.Join(';', match.Hits.Select(h => $"{h.Skeleton.Text} {h.Score:0.000000} {h.Fuzzy}"))}";
+            string theirs = call["result"] is not { } r ? "null" : $"{r["norm"]}|{r["skeleton"]}|{string.Join(',', r["values"]!.AsArray().Select(v => (double)v!))}|{string.Join(';', r["hits"]!.AsArray().Select(h => $"{h!["s"]} {(double)h["score"]!:0.000000} {(bool)h["fuzzy"]!}"))}";
+            if (mine != theirs)
+                wrong.Add($"{text}\n  我：{mine}\n  上游：{theirs}");
+        }
+        Assert.True(wrong.Count == 0, $"{wrong.Count} 行不同\n" + string.Join("\n", wrong.Take(8)));
+    }
+
+    [Fact]
+    public void PanelsAreReadAsUpstreamDoes()
+    {
+        var (chinese, english, calls) = Upstream.Value;
+        var wrong = new List<string>();
+        int found = 0;
+        foreach (var call in calls["reveal"]!.AsArray())
+        {
+            var rows = call!["lines"]!.AsArray().Select(l => new TextRow((string)l!["text"]!, (double)l["x"]!, (double)l["y"]!, (double)l["w"]!, (double)l["h"]!)).ToArray();
+            var result = RevealMatcher.Match(rows, (string)call["lang"]! == "zh" ? chinese : english, out var veto, (bool)call["intersect"]!);
+            string mine = result is null ? $"none {veto}" : (result.Shared ? "shared" : "all") + "\n" + string.Join("\n", result.Groups.Select(g => $"{string.Join('/', g.Rows.Select(r => r.Text))} {g.Partial} {g.NumberMissing}: "
+                + string.Join(" ; ", g.Candidates.Select(c => $"{c.Tiers[0]}-{c.Tiers[^1]} {c.Pool} {string.Join('+', c.Gods)} {string.Join(' ', c.Rows.Select(r => Shown(RevealMatcher.Average(r.Part.Chinese[0].Ranges))))} {c.Fuzzy} {string.Join(',', c.Ids)}"))));
+            var their = call["result"]!;
+            string theirs = !(bool)their["ok"]! ? $"none {Veto((string?)their["veto"])}" : ((string)their["source"]! == "intersection" ? "shared" : "all") + "\n" + string.Join("\n", their["groups"]!.AsArray().Select(g => $"{string.Join('/', g!["lines"]!.AsArray())} {(bool)g["partial"]!} {(bool)g["missing"]!}: "
+                + string.Join(" ; ", g["candidates"]!.AsArray().Select(c => $"{c!["range"]![0]}-{c["range"]![1]} {Pool((string)c["pool"]!)} {string.Join('+', c["gods"]!.AsArray())} {string.Join(' ', c["ranges"]!.AsArray().Select(r => Shown(r is null ? null : ((double)r[0]!, (double)r[1]!))))} {(bool)c["fuzzy"]!} {string.Join(',', c["ids"]!.AsArray())}"))));
+            found += result is null ? 0 : 1;
+            if (mine != theirs)
+                wrong.Add($"我：{mine}\n上游：{theirs}");
+        }
+        Assert.True(found > 300);
+        Assert.True(wrong.Count == 0, $"{wrong.Count} 個面板不同\n" + string.Join("\n\n", wrong.Take(5)));
+
+        static string Shown((double Low, double High)? r) => r is { } x ? $"[{x.Low:0.####},{x.High:0.####}]" : "null";
+        static ModPool Pool(string s) => s switch { "normal" => ModPool.Normal, "desecration_exclusive" => ModPool.Exclusive, _ => ModPool.Jewel };
+        static string Veto(string? kind) => kind switch { null => "", "tooltip-header" => nameof(PanelVeto.TooltipHeader), "keyword-line" => nameof(PanelVeto.KeywordLine), "too-many-groups" => nameof(PanelVeto.TooManyGroups), _ => nameof(PanelVeto.GroupTooTall) };
+    }
+
+    private static readonly Lazy<ModTable> Official = new(() => ModTable.Load(Path.Combine(Root(), "data", "tw", ModTable.FileName)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EveryModifierKeepsItsTrueTier(bool chinese)
+    {
+        var outcome = ModCheck.Run(Official.Value, chinese);
+        Assert.True(outcome.Wrong.Count == 0, $"{outcome.Wrong.Count} 項不對\n" + string.Join("\n", outcome.Wrong.Take(12)));
+        Assert.True(outcome.Single > outcome.Options * .6, $"單一階級 {outcome.Single}/{outcome.Options}");
+    }
+
+    // 有一行漏讀、認不出或少一位數：可以不顯示，但不能讓任何選項顯示錯的單一階級。
+    [Theory]
+    [InlineData(true, ModCheck.Damage.Lost)]
+    [InlineData(true, ModCheck.Damage.Garbled)]
+    [InlineData(true, ModCheck.Damage.Digit)]
+    [InlineData(false, ModCheck.Damage.Lost)]
+    [InlineData(false, ModCheck.Damage.Garbled)]
+    [InlineData(false, ModCheck.Damage.Digit)]
+    public void ABadlyReadLineNeverMakesAWrongTierLookCertain(bool chinese, ModCheck.Damage damage)
+    {
+        var outcome = ModCheck.Damaged(Official.Value, chinese, damage);
+        Assert.True(outcome.Wrong.Count == 0, $"{outcome.Wrong.Count} 項不對\n" + string.Join("\n", outcome.Wrong.Take(12)));
+        Assert.True(outcome.Single > outcome.Options * .3, $"單一階級 {outcome.Single}/{outcome.Options}");
+    }
+}

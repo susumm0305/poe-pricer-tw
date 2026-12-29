@@ -13,7 +13,7 @@ Run { python tools/tw/fetch_models.py }
 Run { dotnet publish src/Poe2Pricer.App -c Release -r win-x64 --self-contained true -o work/publish "-p:Version=$Version" -p:RestoreLockedMode=true --nologo }
 
 # 少了任何一個必要檔案就不打包；不得帶入 OpenCV 的 FFmpeg（LGPL，本程式用不到）。
-foreach ($file in 'poe2pricer.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'data/tw/names-poe1.json', 'data/tw/names-poe2.json', 'data/ocr/PP-OCRv6_det_small.onnx',
+foreach ($file in 'poe2pricer.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'data/tw/names-poe1.json', 'data/tw/names-poe2.json', 'data/tw/desecration-poe2.json', 'data/ocr/PP-OCRv6_det_small.onnx',
                   'data/ocr/PP-OCRv6_rec_small.onnx', 'data/catalog/catalog.json', 'data/guide/README.html', 'onnxruntime.dll', 'OpenCvSharpExtern.dll') {
   if (-not (Test-Path "work/publish/$file")) { throw "發佈內容缺少 $file" }
 }

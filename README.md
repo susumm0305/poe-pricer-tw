@@ -4,7 +4,7 @@ Path of Exile 1／2 **國際服繁體中文客戶端**的即時物價疊加工�
 
 以 [saxe78/poe2pricer](https://github.com/saxe78/poe2pricer)（MIT）為基礎的修改版，POE2 面板功能來自原作者。這不是官方軟體，與 Grinding Gear Games 無關。
 
-> **目前狀態：尚未經過真實遊戲驗證。** 離線測試與 Windows 安裝測試的結果、未完成與已知限制，都記錄在 [docs/tw/STATUS.md](docs/tw/STATUS.md)。
+> **目前狀態：測試版，實機驗收尚未完成。** 離線測試、Windows 安裝測試與使用者實機回報的結果、未完成與已知限制，都記錄在 [docs/tw/STATUS.md](docs/tw/STATUS.md)。
 
 ## 功能
 
@@ -15,6 +15,7 @@ Path of Exile 1／2 **國際服繁體中文客戶端**的即時物價疊加工�
 | 祭祀恩賜之物、倉庫頁籤整頁標價 | — | ✓ |
 | 遠征遺跡獎勵、符文連鎖 | — | ✓ |
 | 換界石、碑牌、島嶼傳聞 | — | ✓ |
+| 靈魂之井褻瀆三選一：推定階級、數值範圍與來源 | — | ✓ |
 | 自動判斷遊戲、語言與聯盟 | ✓ | ✓ |
 | 遊戲名稱資料自動更新、還原上一版 | ✓ | ✓ |
 | 一鍵診斷與離線重現 | ✓ | ✓ |
@@ -45,6 +46,7 @@ GGG [開發者文件](https://www.pathofexile.com/developer/docs/index)（2026-1
 
 - [docs/tw/STATUS.md](docs/tw/STATUS.md)：進度、決策、證據、未完成項目（以此為準）
 - [docs/tw/ACCEPTANCE.md](docs/tw/ACCEPTANCE.md)：驗收標準
+- [docs/tw/DESECRATION.md](docs/tw/DESECRATION.md)：褻瀆詞綴辨識的規則、資料來源與限制
 - [docs/tw/DEVELOPMENT.md](docs/tw/DEVELOPMENT.md)：架構、測試、診斷重現、發佈、上游同步
 - 上游面板辨識的原理與限制：[poe2pricer 1.6.1 README](https://github.com/saxe78/poe2pricer/blob/v1.6.1/README.md)
 

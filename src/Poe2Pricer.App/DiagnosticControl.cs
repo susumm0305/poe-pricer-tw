@@ -20,6 +20,7 @@ public sealed class DiagnosticControl(OverlayEngine engine, GroundGameWindow gro
         ["Favours"] = "祭祀獎勵（POE2）", ["Stash"] = "倉庫標價（POE2）", ["Remnant"] = "探險遺骸與符文（POE2）", ["Rumours"] = "島嶼傳聞（POE2）", ["Waystone"] = "換界石／碑牌（POE2）",
     };
     private static readonly string[] Both = ["地面標價", "滑鼠指向查價"];
+    private const string Well = "褻瀆三選一（POE2）";
 
     private readonly Lock gate = new();
     private SessionRecorder? recorder;
@@ -63,7 +64,7 @@ public sealed class DiagnosticControl(OverlayEngine engine, GroundGameWindow gro
             recorder = null;
             try
             {
-                return r.Finish([.. Both, .. Names.Values.Where(_ => screen.Game == GameId.Poe2)]);
+                return r.Finish([.. Both, .. Names.Values.Append(Well).Where(_ => screen.Game == GameId.Poe2)]);
             }
             finally
             {
@@ -87,7 +88,11 @@ public sealed class DiagnosticControl(OverlayEngine engine, GroundGameWindow gro
 
     private void Labelled(string window, Picture picture, Mat image)
     {
-        if (recorder is not { } r || window == ground.Profile.Name)
+        if (recorder is not { } r)
+            return;
+        if (picture.Description is RevealReport report)
+            r.Desecration(report.Desecration, image);
+        if (window == ground.Profile.Name)
             return;
         // 只保存有標價的範圍，不是整張畫面。
         Rect area = default;
