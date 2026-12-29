@@ -9,6 +9,7 @@ public sealed record RevealTag(string Text, Rect Line, int? Tier);
 // 面板的結果 → 標示文字。階級都是由文字與數值推定的，不是遊戲提供的：
 //   T4｜21–26%（目前 25）｜一般            只剩一個可能
 //   T3／T4（推定）｜…                      有幾個可能，或文字是模糊比對出來的
+//   40–60（目前 53）｜傳奇專屬            傳奇物品自己的詞綴，只有一個等級
 //   T4／T5／T6｜有 3 種可能的詞綴（推定）
 //   階級未確認｜數字沒有讀到                無法驗證
 // say：介面文字（鍵 → 目前語言的文字）。
@@ -38,19 +39,20 @@ public sealed class RevealText(Func<string, object[], string> say)
             // 可能太多（例如單手與雙手武器的範圍重疊）：只列階級，不列每一種的範圍。
             if (g.Candidates.Length > 2)
             {
-                tags.Add(new($"{Tiers([.. g.Candidates.SelectMany(c => c.Tiers).Distinct().Order()])}{Bar}{Say("RevealTooMany", g.Candidates.Length)}{Say("RevealGuess")}", At(g.Rows[0]), null));
+                string tiers = Tiers([.. g.Candidates.Where(c => c.Pool != ModPool.Unique).SelectMany(c => c.Tiers).Distinct().Order()]);
+                tags.Add(new($"{(tiers.Length > 0 ? tiers + Bar : "")}{Say("RevealTooMany", g.Candidates.Length)}{Say("RevealGuess")}", At(g.Rows[0]), null));
                 continue;
             }
             // 兩種可能：各自列出；詞綴池與範圍都相同的已經合併成一個候選。
             bool guess = !reveal.Result.Shared || g.Candidates.Length > 1 || g.Candidates[0].Tiers.Length > 1 || g.Candidates[0].Fuzzy;
             for (int i = 0; i < matched.Length; i++)
             {
-                string Part(RevealCandidate c) => string.Join(Bar, new[] { i == 0 ? Tiers(c.Tiers) : null, Values(c.Rows[i].Form, matched[i].Match!.Numbers, c == g.Candidates[^1]), i == 0 ? Source(c) : null }.Where(t => !string.IsNullOrEmpty(t)));
+                string Part(RevealCandidate c) => string.Join(Bar, new[] { i == 0 && c.Pool != ModPool.Unique ? Tiers(c.Tiers) : null, Values(c.Rows[i].Form, matched[i].Match!.Numbers, c == g.Candidates[^1]), i == 0 ? Source(c) : null }.Where(t => !string.IsNullOrEmpty(t)));
                 string text = string.Join($" {Say("RevealOr")} ", g.Candidates.Select(Part).Where(t => t.Length > 0).Distinct());
                 if (i == 0 && guess)
                     text += Say("RevealGuess");
                 if (text.Length > 0)
-                    tags.Add(new(text, At(matched[i]), guess ? null : g.Candidates[0].Tiers[0]));
+                    tags.Add(new(text, At(matched[i]), guess || g.Candidates[0].Pool == ModPool.Unique ? null : g.Candidates[0].Tiers[0]));
             }
         }
         return tags;
@@ -85,6 +87,7 @@ public sealed class RevealText(Func<string, object[], string> say)
     {
         ModPool.Exclusive => string.Join('／', c.Gods.Select(g => Say($"RevealGod_{g}"))),
         ModPool.Jewel => Say("RevealJewel"),
+        ModPool.Unique => Say("RevealUnique"),
         _ => Say("RevealNormal"),
     };
 

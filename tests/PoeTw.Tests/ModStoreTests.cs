@@ -35,7 +35,7 @@ public class ModStoreTests
                 Downloads++;
                 return Answer(broken ? body[..(body.Length / 2)] : body);
             }
-            var entry = new JsonObject { ["format"] = 1, ["patch"] = patch, ["checked"] = patch, ["verified"] = true, ["content"] = (string)data["content"]!, ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(body))) };
+            var entry = new JsonObject { ["format"] = ModTable.Format, ["patch"] = patch, ["checked"] = patch, ["verified"] = true, ["content"] = (string)data["content"]!, ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(body))) };
             state?.Invoke(entry);
             return Answer(new JsonObject { ["format"] = 1, ["games"] = new JsonObject(), ["desecration"] = entry }.ToJsonString());
         }
@@ -115,10 +115,20 @@ public class ModStoreTests
         await Assert.ThrowsAsync<InvalidDataException>(() => Update(store, new Channel("9.0.0", state: e => e["content"] = "another")));
         Assert.Equal(Patch, store.Table!.Patch);
         // 格式太新：不下載，並說明需要更新程式。
-        var newer = new Channel("9.0.0", state: e => e["format"] = 2);
+        var newer = new Channel("9.0.0", state: e => e["format"] = ModTable.Format + 1);
         Assert.False(await Update(store, newer));
         Assert.Equal(0, newer.Downloads);
         Assert.Contains("需要較新的程式版本", store.Problem);
+    }
+
+    [Fact] // 程式比頻道新（格式已改、頻道還沒重新產生）：同一個遊戲版本照常使用自己的資料
+    public async Task AnOlderFormatOnTheChannelChangesNothing()
+    {
+        var store = new ModStore(Shipped, Temporary());
+        var old = new Channel(Patch, state: e => e["format"] = ModTable.Format - 1);
+        Assert.False(await Update(store, old));
+        Assert.Equal(0, old.Downloads);
+        Assert.Null(store.Problem);
     }
 
     [Fact] // 寫到一半就關閉程式、或檔案事後損壞

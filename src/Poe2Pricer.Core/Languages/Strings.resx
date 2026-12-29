@@ -1221,4 +1221,7 @@ The tier is worked out from the text and the value; the game does not state it. 
   <data name="RevealNumberUnsure" xml:space="preserve">
     <value>the numbers could not be read reliably</value>
   </data>
+  <data name="RevealUnique" xml:space="preserve">
+    <value>unique item only</value>
+  </data>
 </root>

@@ -101,17 +101,26 @@ public static class RevealMatcher
     {
         var sorted = rows.Where(r => ModText.Speaks(r.Text, index.Chinese)).OrderBy(r => r.CentreY).ThenBy(r => r.X).Select(r => new ModRow(r.Text, r.X, r.Y, r.Width, r.Height, index.Match(r.Text))).ToArray();
         double height = TextRow.Median(sorted.Select(r => r.Height)) is > 0 and var h ? h : 1;
+        bool Follows(ModRow above, ModRow below) => below.CentreY - above.CentreY <= PanelShape.GroupGap * height && Math.Abs(below.CentreX - above.CentreX) <= PanelShape.Align * height;
         var lines = new List<ModRow>();
         for (int i = 0; i < sorted.Length; i++)
         {
             var a = sorted[i];
             if (i + 1 < sorted.Length && sorted[i + 1] is var b && b.Match is not { Fuzzy: false } && !(a.Match is { Fuzzy: false } && b.Match is not null)
-                && b.CentreY - a.CentreY <= PanelShape.GroupGap * height && Math.Abs(b.CentreX - a.CentreX) <= PanelShape.Align * height
+                && Follows(a, b)
                 && index.Match(index.Chinese ? a.Text + b.Text : $"{a.Text} {b.Text}") is { Fuzzy: false } both)
             {
                 var box = TextRow.Union([a, b]);
-                lines.Add(new($"{a.Text} {b.Text}", box.X, box.Y, box.Right - box.X, box.Bottom - box.Y, both, true));
+                lines.Add(new($"{a.Text} {b.Text}", box.X, box.Y, box.Right - box.X, box.Bottom - box.Y, both, 2));
                 i++;
+                continue;
+            }
+            if (i + 2 < sorted.Length && a.Match is null && sorted[i + 1] is { Match: null } second && sorted[i + 2] is { Match: null } third
+                && Follows(a, second) && Follows(second, third) && index.Match(index.Chinese ? a.Text + second.Text + third.Text : $"{a.Text} {second.Text} {third.Text}") is { Fuzzy: false } all)
+            {
+                var box = TextRow.Union([a, second, third]);
+                lines.Add(new($"{a.Text} {second.Text} {third.Text}", box.X, box.Y, box.Right - box.X, box.Bottom - box.Y, all, 3));
+                i += 2;
                 continue;
             }
             lines.Add(a);

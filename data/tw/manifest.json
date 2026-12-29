@@ -21,31 +21,31 @@
  },
  "format": 1,
  "desecration": {
-  "format": 1,
+  "format": 2,
   "patch": "1.0.1.2.2",
   "file": "desecration-poe2.json",
-  "sha256": "e9cbe8282c6d1ec1cacdc96c33b72090e598d9cc1b68388d3beb73a4c167cf96",
-  "size": 672089,
-  "content": "63affde22427cd61a7e4de605b2489bc36aec5466cb8058b6b7e7c340498800b",
-  "generator": 1,
-  "entries": 1994,
+  "sha256": "5daf4ad7b2ed515f58be6ca2677f804a5b5e67c2ee850484822ad199e084651a",
+  "size": 705068,
+  "content": "cbeeeed9cccdc6129aad5514ca790e15561638440518f06354e4ee549385f1bb",
+  "generator": 2,
+  "entries": 2097,
   "checked": "1.0.1.2.2",
   "verified": true,
   "sources": {
    "pob2": {
     "commit": "cce19dded62c037ef570ebbcb7080dc18adb83cb",
     "version": "0.28.1",
-    "compared": 1992,
-    "same": 1991
+    "compared": 2095,
+    "same": 2094
    },
    "exileAppraiser": {
-    "commit": "514a6400c744d3c3ce0f1b2cc5c641b7d59f7c2c",
-    "version": "0.9.9",
+    "commit": "7d4fc95dd49293d49e8320ebbe37ec47e6c859a8",
+    "version": "0.9.10",
     "pob2Commit": "6574fa59306412899a6b834c8148539719638bf6",
     "compared": 1722,
     "same": 1713
    }
   },
-  "built": "2026-12-29T06:16:29.551Z"
+  "built": "2026-12-29T09:04:25.479Z"
  }
 }

@@ -184,7 +184,7 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
         }
         string[] Numbers(string text) => [.. Digits().Matches(ModText.Normalize(text, chinese)).Select(m => m.Value)];
         bool Same(ModRow row, double height) => row.Match is null
-            || Numbers(row.Text).SequenceEqual(Numbers(row.Merged ? Again(row, height, row.Top(height)) + " " + Again(row, height, row.End(height)) : Again(row, height, row.CentreY)));
+            || Numbers(row.Text).SequenceEqual(Numbers(string.Join(' ', Enumerable.Range(0, row.Lines).Select(i => Again(row, height, row.Lines == 1 ? row.CentreY : row.Top(height) + (row.End(height) - row.Top(height)) * i / (row.Lines - 1))))));
     }
 
     [GeneratedRegex(@"\d+(?:\.\d+)?")]
@@ -201,7 +201,7 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
     private const double Off = .0125;
 
     // 每個選項在三行以內時，面板的高度是固定的。
-    private static bool Tall(RevealGroup g) => g.Rows.Sum(r => r.Merged ? 2 : 1) > 3;
+    private static bool Tall(RevealGroup g) => g.Rows.Sum(r => r.Lines) > 3;
 
     // 檢查每個選項是不是在面板固定的位置上。一個選項超過三行時面板會變高，位置不固定，不檢查。
     private static RevealResult Laid(RevealResult result, Rect? title, Rect? confirm, bool chinese)
