@@ -2,7 +2,7 @@
 
 各版本的安裝檔在 [Releases](https://github.com/susumm0305/poe-pricer-tw/releases)。驗證狀態見 [docs/tw/STATUS.md](docs/tw/STATUS.md)。原作者的更新紀錄在下方。
 
-## 0.1.0-beta7
+## 0.1.0-beta7 — 2026-12-29
 
 - 褻瀆三選一：三個選項同為前綴或同為後綴，用這一點排除不可能的詞綴，減少「或」的情形。
 - 量面板中物品圖的高度，排除不可能的底材，更多選項能確定階級。
