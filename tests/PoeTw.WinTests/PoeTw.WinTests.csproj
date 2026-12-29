@@ -17,6 +17,7 @@
     <Using Include="Xunit" />
     <Using Include="PoeTw.Core" />
     <Using Include="System.IO" />
+    <Content Include="../../data/tw/desecration-poe2.json" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../fixtures/**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

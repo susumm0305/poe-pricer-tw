@@ -94,7 +94,8 @@ switch (words.FirstOrDefault())
     case "session":
         // 有「改變」或「不再辨識」時回傳 3，讓腳本知道這次修改影響了舊結果。
         var difference = SessionReplay.Compare(words[1], In, height);
-        return (int)difference["changed"]! + (int)difference["lost"]! == 0 ? 0 : 3;
+        var reveals = SessionReplay.CompareReveals(words[1], In, new RevealReader(detector, recognizer), ModTable.Load(options.GetValueOrDefault("mods") ?? Path.Combine(data, ModTable.FileName)), height);
+        return new[] { difference, reveals }.Sum(d => (int)d["changed"]! + (int)d["lost"]!) == 0 ? 0 : 3;
     case "adopt":
         SessionReplay.Adopt(words[1], words[2], words[3]);
         return 0;
@@ -113,7 +114,7 @@ switch (words.FirstOrDefault())
         return 0;
     default:
         Console.WriteLine("poe-tw-replay bench <畫面資料夾> [--list] [--json=結果.json] [--height=544] [--threads=2] [--workers=3] [--gate]");
-        Console.WriteLine("poe-tw-replay session <診斷 ZIP>                      以目前的程式重讀診斷畫面，列出與當時不同的結果");
+        Console.WriteLine("poe-tw-replay session <診斷 ZIP> [--mods=詞綴表.json]   以目前的程式重讀診斷畫面（標籤與褻瀆選項），列出與當時不同的結果");
         Console.WriteLine("poe-tw-replay adopt <診斷 ZIP> <f0001.jpg> <資料夾>   把一張診斷畫面加入回歸測試");
         Console.WriteLine("poe-tw-replay mods [desecration-poe2.json]              檢查褻瀆詞綴表：每一條詞綴的每個邊界都要推得出正確階級");
         Console.WriteLine("poe-tw-replay draw <圖片> <輸出圖片> [--game=poe1|poe2]");

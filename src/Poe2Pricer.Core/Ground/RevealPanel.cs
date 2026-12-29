@@ -7,10 +7,11 @@ namespace Poe2Pricer.Core.Ground;
 
 // POE2 靈魂之井的三選一：在每個選項旁標出推定的階級、數值範圍與來源。
 // 使用地面標籤同一次按鍵、同一張畫面、同一次辨識的文字，不另外擷取；不是這個面板時幾乎沒有成本。
-public sealed class RevealPanel(GroundReaders readers, ModStore mods)
+// say：標示的文字；預設是程式介面的語言。
+public sealed class RevealPanel(GroundReaders readers, ModStore mods, Func<string, object[], string>? say = null)
 {
     private readonly Lazy<RevealReader> reader = new(() => new(readers.Detector, readers.Recognizer));
-    private static readonly RevealText Words = new((key, with) => Texts.Get(key, with));
+    private readonly RevealText words = new(say ?? ((key, with) => Texts.Get(key, with)));
 
     // 不是靈魂之井時回傳 null，照常處理地面標籤與說明視窗。
     public IOpenWindow? Look(IGameWindow owner, GameCapture.Frame frame, GroundScan scan, LookContext context)
@@ -18,13 +19,13 @@ public sealed class RevealPanel(GroundReaders readers, ModStore mods)
         if (!context.Settings.Desecration || frame.Game != GameId.Poe2)
             return null;
         if (reader.Value.Read(frame.Image, scan.Lines, frame.Language == GameLanguage.Chinese, () => mods.Table) is { } found)
-            return new Open(owner, found, mods.Problem);
+            return new Open(owner, found, mods.Problem, words);
         if (reader.Value.Missed is { } missed)
             context.Log($"desecration: the title or the button is there, but no options were read ({missed.Veto?.ToString() ?? "too few lines known"}): {string.Join(" | ", missed.Rows.Select(r => r.Text).Take(40))}");
         return null;
     }
 
-    private sealed record Open(IGameWindow Window, Reveal Found, string? Problem) : IOpenWindow
+    private sealed record Open(IGameWindow Window, Reveal Found, string? Problem, RevealText Words) : IOpenWindow
     {
         public Glance Glance(Mat frame, PriceBook? ready, LookContext context) => Core.Glance.Unchanged;
         public Glance Glance(GameCapture.Frame frame, PriceBook? ready, LookContext context) => Core.Glance.Unchanged;

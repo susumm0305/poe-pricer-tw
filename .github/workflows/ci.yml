@@ -33,7 +33,13 @@ jobs:
         run: python tools/tw/fetch_models.py
       - name: Build
         run: dotnet build src/Poe2Pricer.App -c Release -p:RestoreLockedMode=true --nologo
+      # 參考專案公開的真實遊戲截圖：只在這裡下載來測試，不放進專案。下載不到時相關測試會標示為略過。
+      - name: Real pictures
+        run: python tools/tw/fetch_wells.py real-wells
+        continue-on-error: true
       - name: Tests
+        env:
+          POE_TW_REAL_WELLS: ${{ github.workspace }}/real-wells
         run: |
           dotnet run --project tests/PoeTw.Tests -c Release
           if ($LASTEXITCODE -ne 0) { exit 1 }

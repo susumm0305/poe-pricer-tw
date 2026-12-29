@@ -7,7 +7,7 @@ using PoeTw.Core.Ocr;
 
 namespace PoeTw.Core.Desecration;
 
-// 一次讀取的結果。Region：放大重讀的範圍（沒有重讀時為 null）；Rows：判斷時使用的文字行（診斷用）。
+// 一次讀取的結果。Region：放大重讀的範圍（沒有重讀時為 null）；Rows：面板範圍內的文字行（診斷用，不含聊天等其他文字）。
 public sealed record Reveal(RevealResult Result, IReadOnlyList<TextRow> Rows, Rect? Region, double Milliseconds, ModTable Table, bool Chinese)
 {
     // 診斷紀錄：資料版本、讀到的原文與正規化結果、面板位置、候選與數值範圍、沒有確認的原因（shown）。
@@ -61,6 +61,12 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
         var (title, confirm) = Fixed(texts.Select(t => (t.Text, t.Box)), chinese);
         if (title is null && confirm is null || table() is not { } mods)
             return null;
+        IReadOnlyList<TextRow> Inside(List<TextRow> all)
+        {
+            var area = Around(title, confirm, bgr.Size(), chinese);
+            return [.. all.Where(r => r.CentreX > area.X && r.CentreX < area.Right && r.CentreY > area.Y && r.CentreY < area.Bottom)];
+        }
+
         var index = Index(mods, chinese);
         var rows = Rows(texts.Select(t => (t.Text, t.Box)), LabelHeight(chinese));
         var result = Twice(bgr, Laid(Column(rows, index, title, confirm, chinese, out var veto), title, confirm, chinese), chinese);
@@ -79,10 +85,10 @@ public sealed partial class RevealReader(LineDetector detector, TextRecognizer r
         if (result is not { Anchors: > 0 })
         {
             if (open)
-                Missed = new(veto, rows, region);
+                Missed = new(veto, Inside(rows), region);
             return null;
         }
-        return new(result, rows, region, Stopwatch.GetElapsedTime(started).TotalMilliseconds, mods, chinese);
+        return new(result, Inside(rows), region, Stopwatch.GetElapsedTime(started).TotalMilliseconds, mods, chinese);
     }
 
     // 選項和標題、按鈕在同一欄置中。只看那一欄：旁邊的物品說明視窗有許多高度交錯的詞綴，會把三個選項隔開。
