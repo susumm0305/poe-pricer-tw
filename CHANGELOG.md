@@ -2,7 +2,7 @@
 
 各版本的安裝檔在 [Releases](https://github.com/susumm0305/poe-pricer-tw/releases)。驗證狀態見 [docs/tw/STATUS.md](docs/tw/STATUS.md)。原作者的更新紀錄在下方。
 
-## 0.1.0-beta5
+## 0.1.0-beta5 — 2026-12-29
 
 ### 新增
 - POE2 靈魂之井的褻瀆三選一：按一次快速鍵，在每個選項旁顯示推定的階級、數值範圍、目前數值，以及一般、烏拉曼、阿姆那姆、柯戈或深淵珠寶。無法確定時列出可能的階級，或說明原因。可在「主頁」關閉。
