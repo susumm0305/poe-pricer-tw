@@ -579,9 +579,38 @@ SOFTWARE.
 
 `src/PoeTw.Core/Names/ZhText.cs` 中的 `Simplified` 由 OpenCC 的 `TSCharacters` 字表取出遊戲名稱用到的字。來源：https://github.com/BYVoid/OpenCC（經 PyPI 套件 `opencc-python-reimplemented` 0.1.7），Apache License 2.0。
 
-## 遊戲名稱與面板文字（`data/tw`，遊戲資料）
+## ExileAppraiser 0.9.9（Hsiung-Shao）與 PoENavi（Buri_Isono）
 
-國際服客戶端資料表中的繁體中文與英文對照，由 `tools/tw` 從官方更新伺服器的遊戲檔案匯出。內容屬於 Grinding Gear Games，**不在**本專案的 MIT 授權範圍內。
+`src/PoeTw.Core/Desecration` 的文字比對、面板判斷與選項配對移植自 ExileAppraiser（https://github.com/Hsiung-Shao/exile-appraiser，提交 514a640）的 `poe2/src/desecration`；`tests/fixtures/desecration/upstream-*.json.gz` 是用它的程式與測試資料錄下的結果。`tools/tw/build_mods.mjs` 的階級推算規則參考它的 `scripts/build-desecration-tiers.mjs`，該程式又移植自 PoENavi（https://github.com/buri34/poenavi）的 `scripts/build_poetore_poe2_desecration_tiers.py`。兩者皆為 MIT。移植時的差異見 `docs/tw/DESECRATION.md`。
+
+```
+MIT License
+
+Copyright (c) 2026 Hsiung-Shao
+Copyright (c) 2026 Buri_Isono
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 遊戲名稱、面板與詞綴文字（`data/tw`，遊戲資料）
+
+國際服客戶端資料表中的繁體中文與英文對照，以及褻瀆詞綴的文字、數值與出現條件，由 `tools/tw` 從官方更新伺服器的遊戲檔案匯出。內容屬於 Grinding Gear Games，**不在**本專案的 MIT 授權範圍內。
 
 ## 只在開發與自動流程中使用、沒有隨程式提供
 
@@ -589,6 +618,8 @@ SOFTWARE.
 | --- | --- | --- |
 | [pathofexile-dat](https://github.com/SnosMe/poe-dat-viewer) 16.1.1 | 匯出遊戲資料表 | MIT；相依的 `ooz-wasm` 為 GPL-3.0，只在資料流程中執行，不散布 |
 | [dat-schema](https://github.com/poe-tool-dev/dat-schema) | 資料表欄位定義 | MIT |
+| [Path of Building Community（PoE2）](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) | 資料流程中下載詞綴原始檔，用來核對本專案產生的詞綴表；沒有取用或散布它的內容 | MIT |
+| ExileAppraiser 公開的遊戲截圖 | CI 測試時下載，不放進本專案 | MIT |
 | [Noto Sans CJK TC](https://github.com/notofonts/noto-cjk) | 產生測試場景 | SIL OFL 1.1 |
 | xUnit、NumPy、Pillow | 測試 | Apache-2.0、BSD-3-Clause、MIT-CMU |
 

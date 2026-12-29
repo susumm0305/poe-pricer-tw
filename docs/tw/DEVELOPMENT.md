@@ -6,15 +6,15 @@
 
 | 路徑 | 內容 | 目標平台 |
 | --- | --- | --- |
-| `src/PoeTw.Core` | 本專案的核心：名稱字典、繁中 OCR、地面標籤、說明視窗、估價、追蹤、診斷紀錄、名稱資料更新 | net10.0（可在 Linux 測試） |
+| `src/PoeTw.Core` | 本專案的核心：名稱字典、繁中 OCR、地面標籤、說明視窗、估價、追蹤、診斷紀錄、資料更新、褻瀆詞綴（`Desecration`，見 [DESECRATION.md](DESECRATION.md)） | net10.0（可在 Linux 測試） |
 | `src/PoeTw.Replay` | 離線工具：場景評分、重現診斷 ZIP、加入回歸案例 | net10.0 |
-| `src/Poe2Pricer.Core`、`.Ui`、`.App` | 上游程式。繁中版只加接點：`Ground/GroundGameWindow.cs`、`PanelTexts.cs`、`Settings.Tw.cs`、`ToolViewModel.cs`、`DiagnosticControl.cs`、`PlayerInput.cs` | Windows |
+| `src/Poe2Pricer.Core`、`.Ui`、`.App` | 上游程式。繁中版只加接點：`Ground/GroundGameWindow.cs`、`Ground/RevealPanel.cs`、`PanelTexts.cs`、`Settings.Tw.cs`、`ToolViewModel.cs`、`DiagnosticControl.cs`、`PlayerInput.cs` | Windows |
 | `tests/PoeTw.Tests` | 核心測試 | Linux／Windows |
 | `tests/PoeTw.WinTests` | 面板文字、疊加層整體行為（用假的遊戲畫面） | Windows |
-| `data/tw` | 官方繁中／英文名稱（每款遊戲一份）、POE2 面板文字、版本清單 | |
+| `data/tw` | 官方繁中／英文名稱（每款遊戲一份）、POE2 面板文字、褻瀆詞綴表、版本清單 | |
 | `tools/tw` | 資料匯出、測試場景、打包、上游同步 | |
 
-按鍵後的流程：擷取遊戲視窗一次 → POE2 面板 → 滑鼠指著的說明視窗 → 地面標籤。
+按鍵後的流程：擷取遊戲視窗一次 → POE2 面板 → 褻瀆三選一 → 滑鼠指著的說明視窗 → 地面標籤。
 地面標籤：偵測文字行 → `PlateFinder` 找底板 → 辨識 → `LabelMatcher` 與官方名稱比對 → `GroundValuer` 估價 → `TagLayout` 排位置。
 **任何一步不確定就回傳原因、不顯示價格**（`NoPrice`）。
 
@@ -42,7 +42,7 @@ python3 tools/tw/make_scenes.py --data data/tw --priced tests/fixtures/priced-na
 dotnet run --project src/PoeTw.Replay -c Release -- bench /tmp/scenes --list --gate
 ```
 
-`--gate` 依 ACCEPTANCE.md 的 A1～A4 判定，未達標時結束代碼不為 0。
+`--gate` 依 ACCEPTANCE.md 的 A1～A4（以及褻瀆場景的 C3、C6、C7、C10）判定，未達標時結束代碼不為 0。
 
 ## 處理使用者的診斷 ZIP
 
@@ -66,8 +66,8 @@ dotnet run --project src/PoeTw.Replay -c Release -- adopt <診斷.zip> f0012.jpg
 | --- | --- | --- |
 | `ci.yml` | 推送、PR | 測試、場景評分、打包，並在 Windows 上實際安裝、啟動、解除安裝 |
 | `release.yml` | 推送標籤 `v*` | 同樣的檢查全部通過後才建立 Release |
-| `data.yml` | 每 6 小時、手動 | 偵測遊戲改版 → 匯出名稱 → 驗證 → 發佈到 `data` 這個 pre-release |
-| `upstream.yml` | 每週一、手動 | 偵測上游新版 → 試合併到 `upstream/<版本>` 分支 → 以 Issue 回報（沒有開啟 Issues 時，這次執行會顯示失敗並附摘要）。不會自行併入 `main` 或發佈 |
+| `data.yml` | 每 6 小時、手動 | 偵測遊戲改版 → 匯出名稱與褻瀆詞綴表 → 驗證 → 發佈到 `data` 這個 pre-release |
+| `upstream.yml` | 每週一、手動 | 偵測上游新版 → 試合併到 `upstream/<版本>` 分支 → 以 Issue 回報（沒有開啟 Issues 時，這次執行會顯示失敗並附摘要）。不會自行併入 `main` 或發佈。另外比對 ExileAppraiser 的褻瀆辨識程式有沒有改動，只回報 |
 
 排程只在預設分支 `main` 上執行。
 
@@ -80,6 +80,7 @@ dotnet run --project src/PoeTw.Replay -c Release -- adopt <診斷.zip> f0012.jpg
 ### 遊戲改版後
 
 - 名稱：`data.yml` 自動處理。欄位位置改變時會失敗並保留舊資料，通常等 `pathofexile-dat` 更新或調整 `tools/tw/build_data.mjs`。
+- 褻瀆詞綴表：`data.yml` 自動處理；沒有通過驗證時的處理見 [DESECRATION.md](DESECRATION.md)。
 - 面板詞綴（換界石、碑牌、傳聞）：`data.yml` 只提醒不同，要用 `export_panels.mjs` 與 `panel_texts.py` 重新產生 `data/tw/panels-poe2.json`，並確認 `PanelTests`。
 
 ### 合併上游
