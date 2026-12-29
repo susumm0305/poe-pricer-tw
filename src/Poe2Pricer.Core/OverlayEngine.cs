@@ -615,7 +615,7 @@ public sealed class OverlayEngine : IDisposable
     }
 
     // The switches of the settings window turn a feature on or off altogether.
-    private bool SwitchedOn(IGameWindow window) => window.Profile.Auto.Get(settings) || window is Ground.GroundGameWindow && (settings.HoverPrices || settings.Desecration);
+    private bool SwitchedOn(IGameWindow window) => window.Profile.Auto.Get(settings) || window is Ground.GroundGameWindow && (settings.HoverPrices || settings.Desecration && screen.Game == GameId.Poe2);
 
     // Hidden by key: the automatic scan leaves it hidden until the window has been closed once
     // (15:17 test: auto scan brought it back 2 s after Alt+F).

@@ -78,4 +78,19 @@ public class DesecrationTests
         Assert.True(outcome.Wrong.Count == 0, $"{outcome.Wrong.Count} 項不對\n" + string.Join("\n", outcome.Wrong.Take(12)));
         Assert.True(outcome.Single > outcome.Options * .6, $"單一階級 {outcome.Single}/{outcome.Options}");
     }
+
+    // 有一行漏讀、認不出或少一位數：可以不顯示，但不能讓任何選項顯示錯的單一階級。
+    [Theory]
+    [InlineData(true, ModCheck.Damage.Lost)]
+    [InlineData(true, ModCheck.Damage.Garbled)]
+    [InlineData(true, ModCheck.Damage.Digit)]
+    [InlineData(false, ModCheck.Damage.Lost)]
+    [InlineData(false, ModCheck.Damage.Garbled)]
+    [InlineData(false, ModCheck.Damage.Digit)]
+    public void ABadlyReadLineNeverMakesAWrongTierLookCertain(bool chinese, ModCheck.Damage damage)
+    {
+        var outcome = ModCheck.Damaged(Official.Value, chinese, damage);
+        Assert.True(outcome.Wrong.Count == 0, $"{outcome.Wrong.Count} 項不對\n" + string.Join("\n", outcome.Wrong.Take(12)));
+        Assert.True(outcome.Single > outcome.Options * .3, $"單一階級 {outcome.Single}/{outcome.Options}");
+    }
 }

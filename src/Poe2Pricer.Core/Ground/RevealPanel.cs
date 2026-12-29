@@ -21,7 +21,7 @@ public sealed class RevealPanel(GroundReaders readers, ModStore mods, Func<strin
         if (reader.Value.Read(frame.Image, scan.Lines, frame.Language == GameLanguage.Chinese, () => mods.Table) is { } found)
             return new Open(owner, found, mods.Problem, words);
         if (reader.Value.Missed is { } missed)
-            context.Log($"desecration: the title or the button is there, but no options were read ({missed.Veto?.ToString() ?? "too few lines known"}): {string.Join(" | ", missed.Rows.Select(r => r.Text).Take(40))}");
+            context.Log($"desecration: the title or the button is there, but no options were read ({missed.Veto?.ToString() ?? "too few lines known"}): {string.Join(" | ", missed.Rows.Select(r => r.Text).Take(40))} (+{missed.Unknown} other lines)");
         return null;
     }
 

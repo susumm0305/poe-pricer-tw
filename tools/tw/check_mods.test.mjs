@@ -51,6 +51,23 @@ test('數值改變而沒有來源可以佐證：不發佈，新版遊戲標示�
   r.clean();
 });
 
+test('上次只上傳了資料檔就中斷：不會把舊的紀錄標成新版已驗證，而是重新發佈', () => {
+  const newer = d => { d.entries[0].level += 1; };
+  const c = channel({ patch: '1.1.0', change: newer });
+  writeFileSync(path.join(c.out, '../before', FILE), readFileSync(path.join(c.out, FILE))); // 頻道上已經是新檔，manifest 還是舊的
+  const failed = c.check();
+  assert.equal(failed.code, 3);
+  assert.equal(failed.state.verified, false);
+  failed.clean();
+  const d = channel({ patch: '1.1.0', change: newer });
+  writeFileSync(path.join(d.out, '../before', FILE), readFileSync(path.join(d.out, FILE)));
+  const r = d.check('--accept');
+  assert.equal(r.code, 0, r.text);
+  assert.equal(r.state.patch, '1.1.0');
+  assert.equal(r.state.sha256, sha(r.file));
+  r.clean();
+});
+
 test('維護者確認後可以手動接受', () => {
   const c = channel({ patch: '1.1.0', change: d => { d.entries[0].level += 1; } }), r = c.check('--accept');
   assert.equal(r.code, 0, r.text);

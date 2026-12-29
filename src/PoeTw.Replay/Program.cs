@@ -32,6 +32,14 @@ if (words.FirstOrDefault() == "mods")
         foreach (var w in outcome.Wrong.Take(20))
             Console.WriteLine("  " + w);
         bad += outcome.Wrong.Count;
+        foreach (var damage in Enum.GetValues<ModCheck.Damage>())
+        {
+            var hurt = ModCheck.Damaged(table, chinese, damage);
+            Console.WriteLine($"  有一行{damage switch { ModCheck.Damage.Lost => "漏讀", ModCheck.Damage.Garbled => "認不出", _ => "少一位數" }}：仍顯示單一階級 {hurt.Single}／{hurt.Options}，其中錯誤 {hurt.Wrong.Count}");
+            foreach (var w in hurt.Wrong.Take(6))
+                Console.WriteLine("    " + w);
+            bad += hurt.Wrong.Count;
+        }
     }
     return bad == 0 ? 0 : 2;
 }

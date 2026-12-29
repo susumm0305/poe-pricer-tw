@@ -42,7 +42,7 @@ public sealed class RevealText(Func<string, object[], string> say)
                 continue;
             }
             // 兩種可能：各自列出；詞綴池與範圍都相同的已經合併成一個候選。
-            bool guess = g.Candidates.Length > 1 || g.Candidates[0].Tiers.Length > 1 || g.Candidates[0].Fuzzy;
+            bool guess = !reveal.Result.Shared || g.Candidates.Length > 1 || g.Candidates[0].Tiers.Length > 1 || g.Candidates[0].Fuzzy;
             for (int i = 0; i < matched.Length; i++)
             {
                 string Part(RevealCandidate c) => string.Join(Bar, new[] { i == 0 ? Tiers(c.Tiers) : null, Values(c.Rows[i].Form, matched[i].Match!.Numbers, c == g.Candidates[^1]), i == 0 ? Source(c) : null }.Where(t => !string.IsNullOrEmpty(t)));

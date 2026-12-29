@@ -110,7 +110,7 @@ public static class SessionReplay
                 Console.WriteLine($"{e["frame"]} 當時沒認出褻瀆面板，現在讀到：\n  {string.Join("\n  ", Options(found.Report(null, [])))}");
             }
             else if (reveal.Missed is { } missed)
-                Console.WriteLine($"{e["frame"]} 有靈魂之井的標題或按鈕，但沒有讀到選項（{missed.Veto?.ToString() ?? "認得的行太少"}）：{string.Join(" | ", missed.Rows.Select(r => r.Text))}");
+                Console.WriteLine($"{e["frame"]} 有靈魂之井的標題或按鈕，但沒有讀到選項（{missed.Veto?.ToString() ?? "認得的行太少"}）：{string.Join(" | ", missed.Rows.Select(r => r.Text))}，另有 {missed.Unknown} 行");
         Console.WriteLine($"褻瀆面板 {panels} 張：選項相同 {same}、改變 {changed}、不再辨識 {lost}、新辨識 {gained}");
         return new() { ["panels"] = panels, ["same"] = same, ["changed"] = changed, ["lost"] = lost, ["gained"] = gained };
     }

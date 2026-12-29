@@ -45,7 +45,15 @@ function exportFiles(folder, config) {
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
   writeFileSync(path.join(folder, 'config.json'), JSON.stringify(config));
-  execFileSync(process.execPath, [path.join(import.meta.dirname, 'node_modules/pathofexile-dat/dist/cli/run.js')], { cwd: folder, stdio: ['ignore', 'ignore', 'inherit'] });
+  // 內容伺服器偶爾回 403／逾時：和 build_data.mjs 一樣間隔加長重試。
+  for (let attempt = 1; ; attempt++) {
+    try { execFileSync(process.execPath, [path.join(import.meta.dirname, 'node_modules/pathofexile-dat/dist/cli/run.js')], { cwd: folder, stdio: ['ignore', 'ignore', 'inherit'] }); break; }
+    catch (e) {
+      if (attempt >= 5) throw e;
+      console.warn(`第 ${attempt} 次匯出失敗，${attempt * 10} 秒後重試`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 10000);
+    }
+  }
 }
 
 const utf16 = file => readFileSync(file).toString('utf16le').replace(/^\uFEFF/, '').replaceAll('\r', '');

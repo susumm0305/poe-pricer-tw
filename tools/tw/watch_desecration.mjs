@@ -9,7 +9,7 @@ import path from 'node:path';
 
 const file = path.join(import.meta.dirname, 'upstream-desecration.json'), known = JSON.parse(readFileSync(file, 'utf8'));
 const commit = execFileSync('git', ['ls-remote', `https://github.com/${known.repository}`, 'HEAD'], { encoding: 'utf8', timeout: 60000 }).split(/\s/)[0];
-const raw = async p => { const r = await fetch(`https://raw.githubusercontent.com/${known.repository}/${commit}/${p}`, { headers: { 'User-Agent': 'poe-tw-data' } }); return r.ok ? Buffer.from(await r.arrayBuffer()) : null; };
+const raw = async p => { const r = await fetch(`https://raw.githubusercontent.com/${known.repository}/${commit}/${p}`, { headers: { 'User-Agent': 'poe-tw-data' } }); if (!r.ok && r.status !== 404) throw new Error(`${p}：HTTP ${r.status}`); return r.ok ? Buffer.from(await r.arrayBuffer()) : null; };
 const blob = b => (b ? createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex') : null);
 const now = {}, changed = [];
 for (const [p, was] of Object.entries(known.files)) {

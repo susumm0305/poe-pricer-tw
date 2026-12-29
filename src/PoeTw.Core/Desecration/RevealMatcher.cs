@@ -11,6 +11,9 @@ public sealed record RevealCandidate(int[] Tiers, ModPool Pool, string[] Gods, (
 // Unsure：同一行讀兩次的數字不同（例如 261 讀成 26），不知道哪一次才對。
 public sealed record RevealGroup(ModRow[] Rows, RevealCandidate[] Candidates, bool Partial, bool NumberMissing, bool Shifted = false, bool Unsure = false)
 {
+    // 這個選項完整而且正確地讀出來了；只有這樣的選項可以用來推定底材。
+    public bool Clear => this is { Partial: false, NumberMissing: false, Shifted: false, Unsure: false } && Covers.Any(c => !c.Fuzzy);
+    internal List<RevealMatcher.Cover> Covers { get; init; } = [];
     public double Centre => (Rows[0].Top(Rows[0].LineHeight) + Rows[^1].End(Rows[^1].LineHeight)) / 2;
     public (double X, double Y, double Right, double Bottom) Box => TextRow.Union(Rows);
 }
@@ -20,7 +23,7 @@ public sealed record RevealResult(RevealGroup[] Groups, int[] Profiles, bool Sha
 
 public static class RevealMatcher
 {
-    private sealed record Cover(ModEntry Entry, (ModPart Part, ModForm Form)[] Rows, bool Fuzzy);
+    internal sealed record Cover(ModEntry Entry, (ModPart Part, ModForm Form)[] Rows, bool Fuzzy);
 
     private sealed class Segment(List<ModRow> rows, List<Cover> covers, bool partial, bool bridge = false)
     {
@@ -79,8 +82,18 @@ public static class RevealMatcher
         return new([.. panel.Select(s =>
         {
             var sorted = s.Rows.OrderBy(r => r.CentreY).ToArray();
-            return new RevealGroup(sorted, Candidates(s.Covers, profiles), s.Partial, sorted.Any(r => r.Match?.NumberMissing == true));
+            return new RevealGroup(sorted, Candidates(s.Covers, profiles), s.Partial, sorted.Any(r => r.Match?.NumberMissing == true)) { Covers = s.Covers };
         })], profiles, shared.Length > 0, PanelShape.Anchors([.. panel.Where(s => !s.Bridge).SelectMany(s => s.Rows)], free, index.Chinese));
+    }
+
+    // 檢查過每個選項之後重新推定底材：沒讀好的選項會指向錯的底材，讓其他選項的階級看起來只剩一個（上游沒有處理）。
+    // 讀好的選項之間沒有共同底材時，一定有哪裡讀錯了：Shared 為 false，階級都只能算推定。
+    public static RevealResult Narrow(RevealResult result, ModIndex index)
+    {
+        var each = result.Groups.Where(g => g.Clear).Select(g => g.Covers.SelectMany(c => c.Entry.Tiers.Keys).ToHashSet()).ToArray();
+        int[] shared = each.Length == 0 ? [] : [.. each[0].Where(p => each.All(e => e.Contains(p))).Order()];
+        int[] profiles = shared.Length > 0 ? shared : [.. Enumerable.Range(0, index.Table.Profiles.Length)];
+        return result with { Groups = [.. result.Groups.Select(g => g with { Candidates = Candidates(g.Covers, profiles) })], Profiles = profiles, Shared = shared.Length > 0 };
     }
 
     // 逐行比對；自己對不上、與下一行接起來正好是一條詞綴的，是面板太窄造成的折行。

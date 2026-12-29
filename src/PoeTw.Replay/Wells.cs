@@ -106,7 +106,7 @@ public static class Wells
                 score.Errors.Add($"{name} 階級未確認：{texts}（T{tier}）讀成 {read}{(g?.NumberMissing == true ? "，漏數字" : g?.Partial == true ? "，有一行認不出" : g?.Shifted == true ? "，漏了一行" : g?.Unsure == true ? "，兩次讀到的數字不同" : "")}");
                 continue;
             }
-            bool right = g.Candidates.Any(c => c.Ids.Contains(id) && c.Tiers.Contains(tier)), single = g.Candidates is [{ Tiers.Length: 1, Fuzzy: false }];
+            bool right = g.Candidates.Any(c => c.Ids.Contains(id) && c.Tiers.Contains(tier)), single = found.Result.Shared && g.Candidates is [{ Tiers.Length: 1, Fuzzy: false }];
             if (right)
                 score.Contained++;
             if (single)

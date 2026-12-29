@@ -134,9 +134,11 @@ say(`## 褻瀆詞綴資料：遊戲版本 ${args.patch}`);
 const data = args.failed ? null : read(file);
 const wrong = args.failed ? [`產生失敗：${args.failed}`] : data ? selfCheck(data, before) : ['沒有產生資料'];
 let sources = {};
-const unchanged = !wrong.length && before?.content === data.content && old?.verified;
+// 頻道上的檔案必須就是 manifest 記錄的那一份：上次若在兩個檔案之間中斷，要當成新內容重新發佈。
+const whole = before && hash(beforeFile) === old?.sha256;
+const unchanged = !wrong.length && whole && before.content === data.content && old.verified;
 if (!wrong.length) {
-  say(`- 產生 ${data.entries.length} 條、${data.profiles.length} 類底材；內容與已發佈的版本${unchanged ? '相同' : before ? '不同' : '無法比較（第一次發佈）'}`);
+  say(`- 產生 ${data.entries.length} 條、${data.profiles.length} 類底材；內容與已發佈的版本${unchanged ? '相同' : !before ? '無法比較（第一次發佈）' : whole ? '不同' : '無法比較（上次發佈中斷，檔案與紀錄不符）'}`);
   if (before && !unchanged) {
     const was = new Map(before.entries.map(e => [e.id, JSON.stringify({ ...e, tiers: 0 })])), now = new Map(data.entries.map(e => [e.id, JSON.stringify({ ...e, tiers: 0 })]));
     say(`- 新增 ${[...now.keys()].filter(i => !was.has(i)).length}、刪除 ${[...was.keys()].filter(i => !now.has(i)).length}、文字或數值改變 ${[...now].filter(([i, t]) => was.has(i) && was.get(i) !== t).length}`);
