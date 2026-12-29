@@ -24,9 +24,9 @@
   "format": 3,
   "patch": "1.0.1.2.2",
   "file": "desecration-poe2.json",
-  "sha256": "d874c8dc250189f9b8f998a6968087d20ce981e0ec08a35907c3f98a0a69afad",
-  "size": 716909,
-  "content": "c5b1ce8b07495d92b58a8a75ee614a7d3a91040ed1f31f31aaa777414e2cd359",
+  "sha256": "85aa229d3b3365aedc9870813184a036b0a4fadda5d12e5cba120d209545bf08",
+  "size": 718111,
+  "content": "7aedaae1dfa9a4d0f701cced7133e6313647584b3b96f3c14fecef413ec60cba",
   "generator": 3,
   "entries": 2133,
   "checked": "1.0.1.2.2",
@@ -46,6 +46,6 @@
     "same": 1713
    }
   },
-  "built": "2026-12-29T09:44:57.991Z"
+  "built": "2026-12-29T10:02:44.936Z"
  }
 }

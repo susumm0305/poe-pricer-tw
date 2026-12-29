@@ -25,7 +25,8 @@ public sealed record ModPart(ModForm[] Chinese, ModForm[] English)
 // 一條詞綴。Tiers：底材種類 → 階級（1 最高）；沒有的底材骰不出這條。
 public sealed record ModEntry(string Id, ModPool Pool, string[] Gods, string Type, string Group, int Level, IReadOnlyDictionary<int, int> Tiers, ModPart[] Parts);
 
-public sealed record BaseProfile(string Category, string[] Tags);
+// Heights：這種底材的物品有幾格高；沒有資料時是空的。
+public sealed record BaseProfile(string Category, string[] Tags, int[]? Heights = null);
 
 // 褻瀆詞綴表。由 tools/tw/build_mods.mjs 從官方遊戲資料產生；也讀得懂上游（ExileAppraiser schema 1、2）的格式，用來對照。
 public sealed class ModTable
@@ -66,7 +67,7 @@ public sealed class ModTable
             {
                 Patch = (string)root["patch"]!,
                 Content = (string)root["content"]!,
-                Profiles = [.. root["profiles"]!.AsArray().Select(p => new BaseProfile((string)p!["category"]!, Strings(p["tags"])))],
+                Profiles = [.. root["profiles"]!.AsArray().Select(p => new BaseProfile((string)p!["category"]!, Strings(p["tags"]), [.. (p["heights"]?.AsArray() ?? []).Select(h => (int)h!)]))],
                 Bases = root["bases"]!.AsObject().ToDictionary(b => b.Key, b => (int)b.Value!),
                 Entries = [.. root["entries"]!.AsArray().Select(e => new ModEntry((string)e!["id"]!, Pool((string)e["pool"]!), Strings(e["gods"]), (string)e["type"]!, (string)e["group"]!, (int)e["level"]!,
                     e["tiers"]!.AsObject().ToDictionary(t => int.Parse(t.Key), t => (int)t.Value!),

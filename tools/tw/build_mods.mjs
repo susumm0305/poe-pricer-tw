@@ -196,7 +196,7 @@ export function build({ patch, work }) {
     tables: [
       { name: 'Mods', columns: ['Id', 'ModType', 'Level', ...SLOTS.flatMap(n => [`Stat${n}`, `Stat${n}Value`]), 'Domain', 'GenerationType', 'SpawnWeight_Tags', 'SpawnWeight_Values', 'ImplicitTags', 'Tags'] },
       { name: 'ModType', columns: ['Name'] }, { name: 'Tags', columns: ['Id'] }, { name: 'Stats', columns: ['Id'] }, { name: 'ItemClasses', columns: ['Id'] },
-      { name: 'BaseItemTypes', columns: ['Id', 'Name', 'ItemClass', 'InheritsFrom', 'Tags', 'ModDomain', 'Implicit_Mods'] },
+      { name: 'BaseItemTypes', columns: ['Id', 'Name', 'Height', 'ItemClass', 'InheritsFrom', 'Tags', 'ModDomain', 'Implicit_Mods'] },
     ],
   });
   const table = name => JSON.parse(readFileSync(path.join(folder, 'tables', 'English', `${name}.json`), 'utf8'));
@@ -242,13 +242,14 @@ export function build({ patch, work }) {
     // 固有詞綴可以再附加標籤，例如「可以骰出戒指詞綴」的胸甲。
     const all = new Set([...inherited.get(b.InheritsFrom), ...b.Tags.map(t => tags[t]), ...b.Implicit_Mods.flatMap(i => mods[i].Tags.map(t => tags[t]))]);
     const category = CATEGORIES[classes[b.ItemClass]], own = [...all].filter(t => relevant.has(t)).sort(), key = `${category}|${own.join(',')}`;
-    if (!kinds.has(key)) kinds.set(key, { category, domain: b.ModDomain, tags: own });
+    if (!kinds.has(key)) kinds.set(key, { category, domain: b.ModDomain, tags: own, heights: [] });
+    if (!kinds.get(key).heights.includes(b.Height)) kinds.get(key).heights.push(b.Height);
     baseKind[b.Name] ??= key;
   }
   for (const [t, v] of candidates.filter(c => c.pool === 'desecration_unique').flatMap(c => c.w)) {
     if (!(v > 0)) continue;
     const key = `unique|${uniqueKind(t)}`;
-    if (!kinds.has(key)) kinds.set(key, { category: 'unique', domain: DOMAIN.desecrated, tags: [] });
+    if (!kinds.has(key)) kinds.set(key, { category: 'unique', domain: DOMAIN.desecrated, tags: [], heights: [] });
     if (!kinds.get(key).tags.includes(t)) kinds.get(key).tags = [...kinds.get(key).tags, t].sort();
   }
   const profiles = [...kinds.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, k]) => ({ key, ...k }));
@@ -294,7 +295,7 @@ export function build({ patch, work }) {
   entries.sort((a, b) => (a.pool + a.id < b.pool + b.id ? -1 : 1));
   const used = new Set(entries.flatMap(e => Object.keys(e.tiers).map(Number)));
   const content = {
-    profiles: profiles.map(({ category, tags }) => ({ category, tags })),
+    profiles: profiles.map(({ category, tags, heights }) => ({ category, tags, heights: heights.sort() })),
     bases: Object.fromEntries(Object.entries(baseKind).filter(([, k]) => used.has(indexOf.get(k))).sort(([a], [b]) => (a < b ? -1 : 1)).map(([n, k]) => [n, indexOf.get(k)])),
     entries,
   };

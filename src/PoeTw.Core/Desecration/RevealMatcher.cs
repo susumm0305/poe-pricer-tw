@@ -89,10 +89,13 @@ public static class RevealMatcher
     // 檢查過每個選項之後重新推定底材：沒讀好的選項會指向錯的底材，讓其他選項的階級看起來只剩一個（上游沒有處理）。
     // 褻瀆時就決定了是前綴還是後綴，所以三個選項也同為前綴或同為後綴（真實畫面 9 個面板、27 個選項全部如此）。
     // 讀好的選項之間沒有共同的底材與前後綴時，一定有哪裡讀錯了：Shared 為 false，階級都只能算推定。
-    public static RevealResult Narrow(RevealResult result, ModIndex index)
+    // heights：由物品圖推斷的格數（ItemSlot）；和文字矛盾時不採用。
+    public static RevealResult Narrow(RevealResult result, ModIndex index, int[]? heights = null)
     {
         var each = result.Groups.Where(g => g.Clear).Select(g => g.Covers.SelectMany(c => c.Entry.Tiers.Keys.Select(p => (Profile: p, c.Entry.Type))).ToHashSet()).ToArray();
         HashSet<(int Profile, string Type)> shared = each.Length == 0 ? [] : [.. each[0].Where(p => each.All(e => e.Contains(p)))];
+        if (heights is not null && shared.Where(s => index.Table.Profiles[s.Profile].Heights is not { Length: > 0 } h || h.Intersect(heights).Any()).ToHashSet() is { Count: > 0 } sized)
+            shared = sized;
         int[] profiles = shared.Count > 0 ? [.. shared.Select(s => s.Profile).Distinct().Order()] : [.. Enumerable.Range(0, index.Table.Profiles.Length)];
         return result with { Groups = [.. result.Groups.Select(g => g with { Candidates = Candidates(g.Covers, profiles, shared.Count > 0 ? shared.Contains : null) })], Profiles = profiles, Shared = shared.Count > 0 };
     }

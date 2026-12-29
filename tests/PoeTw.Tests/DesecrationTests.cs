@@ -118,4 +118,36 @@ public class DesecrationTests
         Assert.Equal(["LocalIncreasedEnergyShieldAndMana3", "IncreasedAccuracy8", "ItemFoundRarityIncreasePrefix2"], result.Groups.Select(g => Assert.Single(Assert.Single(g.Candidates).Ids)));
         Assert.Equal([4, 2, 2], result.Groups.Select(g => Assert.Single(g.Candidates[0].Tiers)));
     }
+
+    // 物品圖的格數排除不可能的底材（實機測試遇到的頭盔）；和文字矛盾時不採用。
+    [Fact]
+    public void TheSizeOfTheItemNarrowsTheBase()
+    {
+        var index = new ModIndex(Official.Value, true);
+        var (rows, title, confirm) = ModCheck.Panel([["增加17%能量護盾充能率"], ["+17點智慧"], ["+21%閃電抗性"]], true);
+        int[] Tiers(int[]? heights) => RevealReader.Judge(rows, index, title, confirm, out _, heights: () => heights)!.Groups[0].Candidates.SelectMany(c => c.Tiers).ToArray();
+        Assert.Equal([1, 3], Tiers(null));
+        Assert.Equal([1], Tiers([2]));
+        Assert.Equal([1, 3], Tiers([1])); // 沒有一格高的底材骰得出這三條
+    }
+
+    // 物品格的量測。畫的是簡單的色塊；門檻以全部官方物品圖驗證過（docs/tw/DESECRATION.md）。
+    [Theory]
+    [InlineData(2.8, false, 1.0, 3)]
+    [InlineData(1.85, false, .8, 2)]
+    [InlineData(3.85, false, 1.6, 4)]
+    [InlineData(.85, false, 1.0, 1)]
+    [InlineData(2.8, true, 1.0, 0)] // 紅底（不能裝備）：不判斷
+    [InlineData(2.8, false, .5, 0)] // 畫面太小：不判斷
+    public void TheItemIsMeasuredInItsSlot(double cells, bool red, double scale, int expected)
+    {
+        double span = 720 * scale, cell = span * .39 / 4, x = 400 * scale, title = 60 * scale, middle = title + .261 * span;
+        using var picture = new OpenCvSharp.Mat((int)(850 * scale), (int)(800 * scale), OpenCvSharp.MatType.CV_8UC3, new OpenCvSharp.Scalar(16, 30, 18));
+        void Fill(double wide, double tall, OpenCvSharp.Scalar colour) => OpenCvSharp.Cv2.Rectangle(picture, new OpenCvSharp.Rect((int)Math.Round(x - wide / 2), (int)Math.Round(middle - tall / 2), (int)Math.Round(wide), (int)Math.Round(tall)), colour, -1);
+        Fill(cell * 2.16, cell * 4.16, new(20, 60, 50));
+        Fill(cell * 2, cell * 4, red ? new(14, 14, 54) : new(56, 16, 18));
+        Fill(cell * 1.2, cell * cells, new(60, 90, 110));
+        var heights = ItemSlot.Heights(ItemSlot.Measure(picture, new(x, title), new(x, title + span)));
+        Assert.Equal(expected == 0 ? null : [expected], heights);
+    }
 }
